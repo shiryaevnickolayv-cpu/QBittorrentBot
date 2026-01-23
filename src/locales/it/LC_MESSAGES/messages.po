@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-01-23 08:17+0100\n"
-"PO-Revision-Date: 2026-01-23 08:36+0100\n"
+"POT-Creation-Date: 2026-01-23 11:24+0100\n"
+"PO-Revision-Date: 2026-01-23 11:28+0100\n"
 "Last-Translator: \n"
 "Language-Team: it <LL@li.org>\n"
 "Language: it\n"
@@ -21,7 +21,7 @@ msgstr ""
 
 #: src/tasks.py:37
 #, python-brace-format
-msgid "torrent {name} has finished downloading!"
+msgid "Torrent {name} has finished downloading!"
 msgstr "Il torrent {name} è stato scaricato!"
 
 #: src/bot/handlers/commands.py:35
@@ -44,8 +44,8 @@ msgstr ""
 "**Utilizzo disco:** {disk_used} of {disk_total} ({disk_percent}%)"
 
 #: src/bot/handlers/common.py:23
-msgid "\\ud83d\\udcdd List"
-msgstr "\\ud83d\\udcdd Lista"
+msgid "📝 List"
+msgstr "📝 Lista"
 
 #: src/bot/handlers/common.py:30
 msgid "➕ Add Magnet"
@@ -59,13 +59,14 @@ msgstr "➕ Aggiungi Torrent"
 msgid "⏯ Pause/Resume"
 msgstr "⏯ Pausa/Riprendi"
 
-#: src/bot/handlers/common.py:43
-msgid "\\ud83d\\uddd1 Delete"
-msgstr "\\ud83d\\uddd1 Cancella"
+#: src/bot/handlers/callbacks/delete/delete_all_callbacks.py:28
+#: src/bot/handlers/callbacks/torrent_info.py:81 src/bot/handlers/common.py:43
+msgid "🗑 Delete"
+msgstr "🗑 Elimina"
 
 #: src/bot/handlers/common.py:44
-msgid "\\ud83d\\udcc2 Categories"
-msgstr "\\ud83d\\udcc2 Categorie"
+msgid "📂 Categories"
+msgstr "📂 Categorie"
 
 #: src/bot/handlers/common.py:45
 msgid "⚙️ Settings"
@@ -105,8 +106,8 @@ msgstr "⏸️ {active} In Pausa"
 #: src/bot/handlers/callbacks/settings/settings_callbacks.py:32
 #: src/bot/handlers/callbacks/torrent_info.py:87 src/bot/handlers/common.py:117
 #: src/bot/handlers/common.py:140 src/bot/handlers/common.py:149
-msgid "\\ud83d\\udd19 Menu"
-msgstr "\\ud83d\\udd19 Menu"
+msgid "🔙 Menu"
+msgstr "🔙 Menu"
 
 #: src/bot/handlers/common.py:122 src/bot/handlers/common.py:128
 msgid "There are no torrents"
@@ -187,11 +188,6 @@ msgstr "⏸ Pausa"
 msgid "▶️ Resume"
 msgstr "▶️ Riprendi"
 
-#: src/bot/handlers/callbacks/delete/delete_all_callbacks.py:28
-#: src/bot/handlers/callbacks/torrent_info.py:81
-msgid "🗑 Delete"
-msgstr "🗑 Elimina"
-
 #: src/bot/handlers/callbacks/category/category_callbacks.py:22
 msgid "Pause/Resume a download"
 msgstr "Pausa/Riprendi un download"
@@ -222,7 +218,7 @@ msgstr "Non ci sono categorie"
 #: src/bot/handlers/callbacks/category/category_callbacks.py:173
 #: src/bot/handlers/callbacks/category/category_callbacks.py:180
 msgid "Choose a category:"
-msgstr "Seleziona una categoria"
+msgstr "Seleziona una categoria:"
 
 #: src/bot/handlers/callbacks/category/category_callbacks.py:123
 #, python-brace-format
@@ -357,3 +353,15 @@ msgstr "❌ Impossibile stabilire una connessione con QBittorrent"
 #: src/bot/handlers/callbacks/settings/settings_callbacks.py:141
 msgid "✅ Settings Reloaded"
 msgstr "✅ Impostazioni ricaricate"
+
+#~ msgid "\\ud83d\\udcdd List"
+#~ msgstr "\\ud83d\\udcdd Lista"
+
+#~ msgid "\\ud83d\\uddd1 Delete"
+#~ msgstr "\\ud83d\\uddd1 Cancella"
+
+#~ msgid "\\ud83d\\udcc2 Categories"
+#~ msgstr "\\ud83d\\udcc2 Categorie"
+
+#~ msgid "\\ud83d\\udd19 Menu"
+#~ msgstr "\\ud83d\\udd19 Menu"
