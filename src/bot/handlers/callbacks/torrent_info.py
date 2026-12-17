@@ -64,6 +64,7 @@ async def show_torrent_info(bot: Bot, chat_id: int, message_id: int, settings: S
         buttons.append([toggle, button(_("📝 Edit Category"), EditTorrentCategory(torrent_hash=torrent_hash))])
         buttons.append([button(_("✏️ Rename"), RenameMenu(torrent_hash=torrent_hash)),
                         button(_("💾 Export torrent"), Export(torrent_hash=torrent_hash))])
+        buttons.append([button(tr("↕ Очередь", "↕ Queue"), f"queue:show:{torrent_hash}")])
         if viewer.role == UserRolesEnum.Administrator:
             buttons.append([button(_("🗑 Delete"), DeleteOne(torrent_hash=torrent_hash))])
     else:

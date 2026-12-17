@@ -14,6 +14,7 @@ from .redis import Redis
 
 
 class Settings(BaseModel):
+    _intake: object | None = PrivateAttr(default=None)
     _sync: ServerSync | None = PrivateAttr(default=None)
     client: Client
     telegram: Telegram
@@ -29,6 +30,7 @@ class Settings(BaseModel):
     def update_from(self, new: "Settings") -> None:
         if self.client != new.client:
             self._sync = None
+            self._intake = None
         for field in Settings.model_fields:
             setattr(self, field, getattr(new, field))
 

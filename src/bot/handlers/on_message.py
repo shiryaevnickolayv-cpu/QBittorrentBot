@@ -17,6 +17,7 @@ from aiogram.fsm.context import FSMContext
 from src.bot.dialog import Dialog, begin, allowed
 from src.utils import escape_html, get_user_from_config, is_rename_blocked, parse_setting_value, validate_name
 
+from .intake import Intake, prepare
 from .common import send_menu, list_active_torrents, tr
 from src.bot.dialog import Search
 from src.bot.presentation import View
@@ -31,27 +32,7 @@ def get_router():
     router = Router()
 
     async def on_magnet(message: Message, state: FSMContext, bot: Bot, settings: Settings):
-        if message.text.startswith("magnet:?xt"):
-            magnet_link = message.text.split("\n")
-            category = (await state.get_data()).get("category")
-
-            repository_class = ClientRepo.get_client_manager(settings.client.type)
-            response = await repository_class(settings).add_magnet(
-                magnet_link=magnet_link,
-                category=category
-            )
-
-            if not response:
-                await message.reply(_("Unable to add magnet link"))
-                return
-
-            await send_menu(bot, state, settings, message.chat.id)
-
-        else:
-            await message.reply(
-                _("This magnet link is invalid! Retry")
-            )
-
+        await prepare(message, state, settings, (await state.get_data()).get("category"))
 
     async def on_torrent(message: Message, state: FSMContext, bot: Bot, settings: Settings):
         if (message.document.file_name or "").lower().endswith(".torrent"):
@@ -63,14 +44,7 @@ def get_router():
                 file_path = file.file_path
                 await bot.download_file(file_path, name)
 
-                repository_class = ClientRepo.get_client_manager(settings.client.type)
-                response = await repository_class(settings).add_torrent(file_name=name, category=category)
-
-                if not response:
-                    await message.reply(_("Unable to add torrent file"))
-                    return
-
-            await send_menu(bot, state, settings, message.chat.id)
+                await prepare(message, state, settings, category, path=name)
 
         else:
             await message.reply(
@@ -196,6 +170,12 @@ def get_router():
                                        status_filter=view.status, view=view, state=state)
             return
 
+        if action == Intake.active.state:
+            await message.reply(tr("Заверши предпросмотр или нажми /cancel.", "Finish preview or use /cancel."))
+            return
+        if action is None and (message.text or "").strip().startswith("magnet:?"):
+            await state.clear()
+            action = Dialog.magnet.state
         if action is None and message.document:
             await state.clear()
             action = Dialog.torrent.state

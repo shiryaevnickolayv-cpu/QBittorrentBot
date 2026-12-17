@@ -1,7 +1,7 @@
 name: Python tests
 on:
   push:
-    branches: [v4-foundation, v4-dashboard]
+    branches: [v4-foundation, v4-dashboard, v4-intake]
   pull_request:
     branches: [ui-remake, v4-foundation]
 permissions:

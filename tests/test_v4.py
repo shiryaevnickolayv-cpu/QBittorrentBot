@@ -45,7 +45,8 @@ def test_dialog_replaces_payload():
 def test_direct_document(monkeypatch, role):
     monkeypatch.setattr(on_message, "_", lambda text: text)
     manager = AsyncMock()
-    manager.add_torrent.return_value = True
+    prepare = AsyncMock()
+    monkeypatch.setattr(on_message, "prepare", prepare)
     monkeypatch.setattr(on_message.ClientRepo, "get_client_manager", lambda _: lambda settings: manager)
     monkeypatch.setattr(on_message, "send_menu", AsyncMock())
     bot = AsyncMock()
@@ -63,7 +64,9 @@ def test_direct_document(monkeypatch, role):
         from pathlib import Path
         target = Path(bot.download_file.await_args.args[1])
         assert target.name == "upload.torrent" and ".." not in target.parts
-        manager.add_torrent.assert_awaited_once_with(file_name=str(target), category=None)
+        prepare.assert_awaited_once()
+        assert prepare.await_args.kwargs["path"] == str(target)
+        manager.add_torrent.assert_not_awaited()
 
 
 def test_batch_only_explicit_hashes():
