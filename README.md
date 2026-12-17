@@ -110,6 +110,12 @@ docker compose up -d
 
 Workflow Verify release проверяет тесты, сборку и импорт приложения без сети. При ручном запуске он сохраняет архив образа Linux amd64 на семь дней. Публикация в Docker Hub отключена.
 
+## Лицензия
+
+Проект сохраняет лицензию GPL-3.0 исходного проекта. Полный текст см. в [LICENSE](LICENSE).
+
+В основе форка — [ch3p4ll3/QBittorrentBot](https://github.com/ch3p4ll3/QBittorrentBot), созданный ch3p4ll3 и участниками проекта. Файлы изменены и дополнены в 2026 году.
+
 ## Contributors ✨
 
 Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
