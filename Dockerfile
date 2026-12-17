@@ -13,7 +13,7 @@ RUN pybabel compile -d src/locales -D messages && python -c "import src.main"
 
 FROM base AS runtime
 LABEL org.opencontainers.image.title="QBittorrentBot" \
-      org.opencontainers.image.version="4.4.0rc1" \
+      org.opencontainers.image.version="4.4.0" \
       org.opencontainers.image.source="https://github.com/shiryaevnickolayv-cpu/QBittorrentBot"
 RUN mkdir -p /app/data/logs && chown -R 10001:10001 /app/data
 COPY --from=build /app/.venv ./.venv

@@ -27,13 +27,13 @@ jobs:
       - run: docker compose build bot
       - name: Check packaged bot without networking
         run: |
-          docker run --rm --network none qbittorrentbot:4.4.0rc1 python -c "import os, src.main; assert os.getuid() != 0"
+          docker run --rm --network none qbittorrentbot:4.4.0 python -c "import os, src.main; assert os.getuid() != 0"
       - name: Export image on manual request
         if: github.event_name == 'workflow_dispatch'
-        run: docker save qbittorrentbot:4.4.0rc1 | gzip > qbittorrentbot-4.4.0rc1.tar.gz
+        run: docker save qbittorrentbot:4.4.0 | gzip > qbittorrentbot-4.4.0.tar.gz
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
-          name: qbittorrentbot-4.4.0rc1-linux-amd64
-          path: qbittorrentbot-4.4.0rc1.tar.gz
+          name: qbittorrentbot-4.4.0-linux-amd64
+          path: qbittorrentbot-4.4.0.tar.gz
           retention-days: 7
