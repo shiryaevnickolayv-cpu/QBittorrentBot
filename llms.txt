@@ -4,6 +4,7 @@
 
 - [QBittorrentBot](https://ch3p4ll3.github.io/QBittorrentBot/index.md): QBittorrentBot
 - [Getting Started](https://ch3p4ll3.github.io/QBittorrentBot/getting_started/index.md): QBittorrentBot is a Telegram bot that allows you to control your qBittorrent client from within the Telegram messaging app. This makes it easy to add new torrents, manage your existing downloads, and get status updates without having to switch between applications.
+- [QBittorrentBot 4.2–4.4](https://ch3p4ll3.github.io/QBittorrentBot/v4-ru.md): Ветка v4-fleet включает предыдущие этапы. Для предпросмотра нужен qBittorrent 5.2 или новее с Web API 2.11.9+ и зависимостями из uv.lock. Для тестов используй отдельный экземпляр qBittorrent и отдельный токен бота.
 - [Advanced](https://ch3p4ll3.github.io/QBittorrentBot/advanced/index.md): This section will speigate the advanced functions of the bot, such as creating new client managers, and managing user roles
 - [Contributing](https://ch3p4ll3.github.io/QBittorrentBot/contributing.md): QBittorrentBot is an open-source Telegram bot that enables seamless management of qBittorrent downloads directly from Telegram.
 - [FAQ](https://ch3p4ll3.github.io/QBittorrentBot/faq.md): QBittorrentBot is a Telegram bot that allows you to control your qBittorrent downloads directly from within Telegram. It enables users to add torrents, manage downloads, monitor progress, and interact with the torrent client—all through simple commands in a Telegram chat.
