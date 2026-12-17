@@ -12,7 +12,8 @@ from aiogram.utils.i18n import gettext as _
 import psutil
 
 from aiogram.fsm.context import FSMContext
-from src.utils import convert_size
+from src.utils import convert_size, convert_speed
+from src.client_manager.live import snapshot
 from src.settings import Settings
 
 from ..filters import IsAuthorizedUser
@@ -49,6 +50,22 @@ def get_router():
         )
         await send_menu(bot, state, settings, message.chat.id, sent.message_id)
 
+
+    @router.message(Command("server"), IsAuthorizedUser())
+    async def server_command(message: Message, settings: Settings, i18n) -> None:
+        current = await snapshot(settings)
+        server = current.server
+        ru = i18n.current_locale == "ru"
+        free = server.get("free_space_on_disk", -1)
+        down = server.get("dl_info_speed", -1)
+        up = server.get("up_info_speed", -1)
+        await message.answer("\n".join([
+            "🟢 <b>qBittorrent Web API</b>",
+            f"⬇️ {convert_speed(down) if down >= 0 else '—'} · ⬆️ {convert_speed(up) if up >= 0 else '—'}",
+            f"📋 {'Торренты' if ru else 'Torrents'} · {len(current.torrents)}",
+            f"✅ {'Завершено' if ru else 'Completed'} · {len(current.select('completed'))}",
+            f"💾 {'Свободно' if ru else 'Free'} · {convert_size(free) if free >= 0 else '—'}",
+        ]))
 
     @router.message(Command("stats"), IsAuthorizedUser())
     async def stats_command(message: Message) -> None:

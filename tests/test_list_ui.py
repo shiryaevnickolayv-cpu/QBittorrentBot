@@ -60,7 +60,7 @@ def settings():
 def run(coro):
     import asyncio
 
-    return asyncio.get_event_loop().run_until_complete(coro)
+    return asyncio.run(coro)
 
 
 def render(monkeypatch, torrents, **kwargs):
@@ -68,7 +68,6 @@ def render(monkeypatch, torrents, **kwargs):
     monkeypatch.setattr(
         common.ClientRepo, "get_client_manager", classmethod(lambda cls, _type: lambda _settings: manager)
     )
-    monkeypatch.setattr(common, "_free_disk_space", lambda: 1024 ** 4)
     bot = FakeBot()
     run(common.list_active_torrents(bot, 1, 1, settings(), **kwargs))
     _, text, markup = bot.calls[-1]

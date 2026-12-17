@@ -2,7 +2,8 @@ from pathlib import Path
 import json
 
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, PrivateAttr
+from src.server_sync import ServerSync
 
 from src.utils import inejct_new_config_data
 
@@ -13,6 +14,7 @@ from .redis import Redis
 
 
 class Settings(BaseModel):
+    _sync: ServerSync | None = PrivateAttr(default=None)
     client: Client
     telegram: Telegram
     users: list[User]
@@ -25,6 +27,8 @@ class Settings(BaseModel):
             yaml.dump(self.model_dump(mode='json'), settings_file, indent=2)
 
     def update_from(self, new: "Settings") -> None:
+        if self.client != new.client:
+            self._sync = None
         for field in Settings.model_fields:
             setattr(self, field, getattr(new, field))
 

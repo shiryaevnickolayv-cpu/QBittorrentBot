@@ -10,6 +10,8 @@ from src.utils import escape_html
 from src.redis_helper.wrapper import RedisWrapper
 from src.client_manager.client_repo import ClientRepo
 from src.settings import Settings
+from src.settings.enums import UserRolesEnum
+from src.client_manager.live import listing, snapshot, stream
 from src.settings.user import User
 from src.bot.middlewares.custom_i18n import CustomI18nMiddleware
 
@@ -30,7 +32,7 @@ async def torrent_finished(bot: Bot, redis: RedisWrapper, settings: Settings, i1
     repository_class = ClientRepo.get_client_manager(settings.client.type)
 
     try:
-        completed = await repository_class(settings).get_torrents(status_filter="completed")
+        completed, _space = await listing(settings, repository_class(settings), "completed")
     except APIError as exc:
         logger.warning("Completion check skipped: %s", type(exc).__name__)
         return
@@ -58,6 +60,33 @@ async def torrent_finished(bot: Bot, redis: RedisWrapper, settings: Settings, i1
                 await redis.set(key, 1)
         if delivered:
             await redis.set(torrent.hash, 1)
+
+
+async def monitor_server(bot: Bot, settings: Settings):
+    source = stream(settings)
+    try:
+        await snapshot(settings, max_age=2)
+    except APIError as exc:
+        logger.warning("Server sync failed: %s", type(exc).__name__)
+        change = source.record_check(False)
+    else:
+        change = source.record_check(True)
+    if not change or source is not settings._sync:
+        return
+
+    for user in settings.users:
+        if user.role != UserRolesEnum.Administrator or not user.notify:
+            continue
+        if change == "offline":
+            text = ("⚠️ Не удалось обновить данные qBittorrent три раза подряд."
+                    if user.locale == "ru" else "⚠️ Three consecutive qBittorrent sync checks failed.")
+        else:
+            text = ("🟢 Связь с qBittorrent восстановлена."
+                    if user.locale == "ru" else "🟢 qBittorrent sync restored.")
+        try:
+            await bot.send_message(user.user_id, text)
+        except Exception as exc:
+            logger.warning("Server alert delivery failed: %s", type(exc).__name__)
 
 
 async def watch_config(path: Path, settings: Settings):

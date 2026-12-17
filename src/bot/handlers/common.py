@@ -1,7 +1,8 @@
 from typing import Optional
 import logging
 
-import psutil
+from src.client_manager.live import listing
+from src.server_sync import matches
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -70,22 +71,10 @@ async def _edit_or_send(bot: Bot, chat_id: int, message_id: int, text: str, mark
         await bot.send_message(chat_id=chat_id, text=text, reply_markup=markup)
 
 
-def _free_disk_space() -> int:
-    for path in ("/pool", "/media", "/"):
-        try:
-            return psutil.disk_usage(path).free
-        except OSError:
-            continue
-    return 0
-
-
 def _filter_counts(torrents) -> dict[str, int]:
     return {
-        "downloading": sum(t.state in {"downloading", "forcedDL", "metaDL", "stalledDL", "queuedDL"} for t in torrents),
-        "seeding": sum(t.state in {"uploading", "forcedUP", "stalledUP", "queuedUP"} for t in torrents),
-        "completed": sum(t.progress >= 1 for t in torrents),
-        "stopped": sum(t.state in {"stoppedDL", "stoppedUP"} for t in torrents),
-        "all": len(torrents),
+        status: sum(matches(item, status) for item in torrents)
+        for status in ("downloading", "seeding", "completed", "stopped", "all")
     }
 
 
@@ -130,7 +119,7 @@ async def list_active_torrents(
     manager = repository_class(settings)
 
     if callback is None and status_filter is None:
-        torrents = await manager.get_torrents()
+        torrents, _space = await listing(settings, manager)
         counts = _filter_counts(torrents)
         filter_buttons = [
             ("⬇️ Downloading", "downloading"),
@@ -150,7 +139,7 @@ async def list_active_torrents(
         await _edit_or_send(bot, chat_id, message_id, _("Choose a section"), InlineKeyboardMarkup(inline_keyboard=buttons))
         return
 
-    torrents = await manager.get_torrents(status_filter=status_filter)
+    torrents, free_space = await listing(settings, manager, status_filter)
     back_and_menu = [
         InlineKeyboardButton(text=_("🔙 Sections"), callback_data=ListMenu().pack()),
         InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack()),
@@ -228,7 +217,7 @@ async def list_active_torrents(
         count=len(torrents),
         download_speed=convert_speed(sum(t.dlspeed for t in torrents)),
         upload_speed=convert_speed(sum(t.upspeed for t in torrents)),
-        free_space=convert_size(_free_disk_space()),
+        free_space=convert_size(free_space) if free_space is not None and free_space >= 0 else "—",
     )
     navigation = _navigation_row(status_filter, page, total_pages)
     buttons = [navigation]

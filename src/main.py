@@ -19,7 +19,7 @@ from src.bot.handlers.callbacks import get_category_router, get_add_torrents_rou
 
 from src.bot.middlewares import UserMiddleware, CustomI18nMiddleware
 
-from src.tasks import torrent_finished, watch_config
+from src.tasks import monitor_server, torrent_finished, watch_config
 from src.redis_helper.wrapper import RedisWrapper
 from src.settings import Settings
 from src.logger import configure_logger
@@ -78,6 +78,8 @@ async def main(base_path: Path) -> None:
     # create torrent_finished job
     scheduler = AsyncIOScheduler()
     scheduler.add_job(torrent_finished, "interval", args=[bot, redis_client, settings, CustomI18nMiddleware(i18n)], seconds=60)
+    scheduler.add_job(monitor_server, "interval", args=[bot, settings], seconds=15,
+                      coalesce=True, max_instances=1)
     scheduler.start()
 
     # create background task for file watching
