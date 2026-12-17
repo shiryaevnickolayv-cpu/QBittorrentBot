@@ -19,11 +19,11 @@ def stream(settings):
         async def fetch(rid):
             return await asyncio.to_thread(client.sync_maindata, rid=rid)
 
-        settings._sync = ServerSync(fetch)
+        settings._sync = ServerSync(fetch, polling=settings.polling)
     return settings._sync
 
 
-async def snapshot(settings, max_age=3):
+async def snapshot(settings, max_age=5):
     source = stream(settings)
     try:
         result = await source.read(max_age)

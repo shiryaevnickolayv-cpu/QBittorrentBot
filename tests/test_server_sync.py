@@ -41,7 +41,10 @@ class TestSync(unittest.IsolatedAsyncioTestCase):
         snapshots = await asyncio.gather(*(cache.read() for _ in range(25)))
         fetch.assert_awaited_once_with(0)
         self.assertTrue(all(x is snapshots[0] for x in snapshots))
-        now[0] = 3
+        now[0] = 4.99
+        self.assertEqual((await cache.read()).rid, 1)
+        fetch.assert_awaited_once_with(0)
+        now[0] = 5
         self.assertEqual((await cache.read()).rid, 2)
         fetch.assert_awaited_with(1)
 

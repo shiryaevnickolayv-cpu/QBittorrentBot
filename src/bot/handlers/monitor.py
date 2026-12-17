@@ -6,12 +6,10 @@ from html import escape
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardMarkup
-from qbittorrentapi.exceptions import APIError
 
 from src.bot.filters import IsAuthorizedUser
 from src.bot.filters.callbacks import Menu
 from src.bot.handlers.common import button, tr, _edit_or_send
-from src.client_manager.live import snapshot
 from src.fleet import prefix
 from src.telemetry import incidents, pending, sample, totals
 from src.utils import convert_size
@@ -48,16 +46,13 @@ async def read(redis, name):
     return json.loads(await redis.get(name) or "{}")
 
 
-async def collect(bot, redis, settings):
-    try:
-        snap = await snapshot(settings, max_age=10)
-    except APIError:
-        return
+async def collect(bot, redis, settings, snap):
     now = clock(settings)
     history_key = key(settings, "history")
     history = await read(redis, history_key)
     sample(history, snap.server, now.date())
-    active = incidents(history, snap, now.timestamp(), settings.free_gib, settings.stalled_minutes)
+    active = incidents(history, snap, now.timestamp(), settings.free_gib, settings.stalled_minutes,
+                       max_gap=max(180, settings.polling.idle + 60))
     await redis.set(history_key, json.dumps(history))
     for user in settings.users:
         if not user.notify:

@@ -53,7 +53,7 @@ def get_router():
 
     @router.message(Command("server"), IsAuthorizedUser())
     async def server_command(message: Message, settings: Settings, i18n) -> None:
-        current = await snapshot(settings)
+        current = await snapshot(settings, max_age=0)
         server = current.server
         ru = i18n.current_locale == "ru"
         free = server.get("free_space_on_disk", -1)

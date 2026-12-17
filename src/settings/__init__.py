@@ -1,9 +1,10 @@
+import asyncio
 from pathlib import Path
 import json
 
 import yaml
 from pydantic import BaseModel, PrivateAttr, Field, model_validator
-from src.server_sync import ServerSync
+from src.server_sync import Polling, ServerSync
 
 from src.utils import inejct_new_config_data
 
@@ -31,6 +32,8 @@ class Settings(BaseModel):
     rules: list[Rule] = Field(default_factory=list)
     _server_id: str = PrivateAttr(default="main")
     _generation: int = PrivateAttr(default=0)
+    _changed: asyncio.Event = PrivateAttr(default_factory=asyncio.Event)
+    polling: Polling = Field(default_factory=Polling)
 
     @model_validator(mode="after")
     def check_servers(self):
@@ -65,6 +68,7 @@ class Settings(BaseModel):
 
     def update_from(self, new: "Settings") -> None:
         self._generation += 1
+        self._changed.set()
         if self.client != new.client:
             self._sync = None
             self._intake = None

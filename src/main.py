@@ -10,8 +10,6 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.utils.i18n import I18n
 
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
-
 from src.fleet import Fleet
 from src.bot.handlers.servers import SelectServer, get_router as servers_router
 from src.bot.handlers.monitor import collect, get_router as monitor_router
@@ -23,7 +21,7 @@ from src.bot.handlers.callbacks import get_category_router, get_add_torrents_rou
 
 from src.bot.middlewares import UserMiddleware, CustomI18nMiddleware
 
-from src.tasks import monitor_server, torrent_finished, watch_config
+from src.tasks import run_pollers, watch_config
 from src.redis_helper.wrapper import RedisWrapper
 from src.settings import Settings
 from src.preflight import load_runtime
@@ -91,16 +89,9 @@ async def main(base_path: Path) -> None:
     dp.include_router(get_delete_all_router())
     dp.include_router(get_settings_router())
 
-    # create torrent_finished job
-    scheduler = AsyncIOScheduler()
-    for job, interval, extra in [
-        (torrent_finished, 60, {"redis": redis_client, "i18n_middleware": CustomI18nMiddleware(i18n)}),
-        (monitor_server, 15, {}),
-        (collect, 60, {"redis": redis_client}),
-    ]:
-        scheduler.add_job(fleet.run, "interval", args=[job], kwargs={"bot": bot, **extra},
-                          seconds=interval, coalesce=True, max_instances=1)
-    scheduler.start()
+    pollers = asyncio.create_task(
+        run_pollers(fleet, bot, redis_client, CustomI18nMiddleware(i18n), collect)
+    )
 
     # create background task for file watching
     watcher_task = asyncio.create_task(
@@ -111,9 +102,9 @@ async def main(base_path: Path) -> None:
     try:
         await dp.start_polling(bot)
     finally:
-        scheduler.shutdown(wait=False)
+        pollers.cancel()
         watcher_task.cancel()
-        await asyncio.gather(watcher_task, return_exceptions=True)
+        await asyncio.gather(watcher_task, pollers, return_exceptions=True)
 
 
 if __name__ == "__main__":

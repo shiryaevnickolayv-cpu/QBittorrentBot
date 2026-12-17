@@ -33,3 +33,31 @@ def test_unavailable_sync_uses_direct_list():
     manager.get_torrents.return_value = ["direct"]
     assert asyncio.run(listing(settings, manager, "completed")) == (["direct"], None)
     manager.get_torrents.assert_awaited_once_with(status_filter="completed")
+
+
+def test_background_consumers_share_one_snapshot(monkeypatch):
+    from src import tasks
+
+    async def run():
+        now = [0]
+        fetch = AsyncMock(return_value={"rid": 1, "full_update": True})
+        source = ServerSync(fetch, clock=lambda: now[0])
+        settings = NS(_sync=source, users=[])
+        collect = AsyncMock()
+        finished = AsyncMock()
+        monkeypatch.setattr(tasks, "torrent_finished", finished)
+
+        async def advance():
+            if fetch.await_count == 3:
+                raise asyncio.CancelledError
+            now[0] = max(now[0], source.due)
+
+        source.wait_due = advance
+        try:
+            await tasks.poll_server(settings, AsyncMock(), AsyncMock(), None, collect)
+        except asyncio.CancelledError:
+            pass
+        assert now[0] == 240
+        assert fetch.await_count == collect.await_count == finished.await_count == 3
+
+    asyncio.run(run())

@@ -25,3 +25,10 @@ digest_hour: 21
 utc_offset: 3
 servers: {}
 rules: []
+
+# Интервалы в секундах
+polling:
+  download: 15
+  upload: 60
+  idle: 120
+  retry_max: 300

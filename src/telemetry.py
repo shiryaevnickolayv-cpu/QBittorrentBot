@@ -22,10 +22,10 @@ def totals(history, today, window):
     return len(rows), sum(v[0] for v in rows), sum(v[1] for v in rows)
 
 
-def incidents(history, snapshot, now, free_gib, stalled_minutes):
+def incidents(history, snapshot, now, free_gib, stalled_minutes, max_gap=180):
     active = {}
     last = history.get("observed")
-    previous = history.get("idle", {}) if last is not None and 0 <= now-last <= 180 else {}
+    previous = history.get("idle", {}) if last is not None and 0 <= now-last <= max_gap else {}
     idle = {}
     free = snapshot.server.get("free_space_on_disk")
     if free is not None and 0 <= free < free_gib * 1024**3:

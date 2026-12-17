@@ -108,9 +108,7 @@ def test_batch_confirmation(monkeypatch, changed):
 
 def test_notification_retries_only_failed_recipient(monkeypatch):
     monkeypatch.setattr(tasks, "_", lambda text: text)
-    manager = AsyncMock()
-    manager.get_torrents.return_value = [NS(hash="abc", category="", name="<movie>")]
-    monkeypatch.setattr(tasks.ClientRepo, "get_client_manager", lambda _: lambda settings: manager)
+    completed = [NS(hash="abc", category="", name="<movie>")]
     users = [NS(user_id=i, notification_filter=[], notify=True, locale="ru") for i in (1, 2)]
     settings = NS(client=NS(type="test"), users=users)
     redis = AsyncMock()
@@ -122,6 +120,6 @@ def test_notification_retries_only_failed_recipient(monkeypatch):
     ctx = NS(use_locale=lambda lang: nullcontext())
     middleware = NS(i18n=NS(context=lambda: nullcontext(ctx)))
     for _ in range(3):
-        asyncio.run(tasks.torrent_finished(bot, redis, settings, middleware))
+        asyncio.run(tasks.torrent_finished(bot, redis, settings, middleware, completed))
     assert [call.args[0] for call in bot.send_message.await_args_list] == [1, 2, 2]
     assert "&lt;movie&gt;" in bot.send_message.await_args.args[1]

@@ -57,8 +57,38 @@ class Snapshot:
         return [item for item in self.torrents.values() if matches(item, status)]
 
 
+@dataclass(frozen=True)
+class Polling:
+    download: int = 15
+    upload: int = 60
+    idle: int = 120
+    retry_max: int = 300
+
+    def __post_init__(self):
+        if not 5 <= self.download <= self.upload <= self.idle <= self.retry_max <= 3600:
+            raise ValueError("Expected 5 <= download <= upload <= idle <= retry_max <= 3600")
+
+    def interval(self, snap, failures=0):
+        if failures:
+            return min(self.retry_max, self.download * 2 ** min(failures - 1, 10))
+        delay = self.idle
+        for row in snap.torrents.values():
+            if matches(row, "stopped") or matches(row, "errors"):
+                continue
+            if row.state in {"downloading", "forcedDL", "metaDL", "forcedMetaDL"} or (
+                row.progress < 1 and row.dlspeed > 0
+            ):
+                return self.download
+            if row.state in {"uploading", "forcedUP"} or row.upspeed > 0:
+                delay = self.upload
+        return delay
+
+
 class ServerSync:
-    def __init__(self, fetch, clock=monotonic):
+    def __init__(self, fetch, clock=monotonic, polling=None):
+        self.polling = polling or Polling()
+        self.due = float("-inf")
+        self.wake = asyncio.Event()
         self.fetch = fetch
         self.clock = clock
         self.lock = asyncio.Lock()
@@ -67,7 +97,7 @@ class ServerSync:
         self.failures = 0
         self.offline = False
 
-    async def read(self, max_age=3):
+    async def read(self, max_age=5):
         async with self.lock:
             if self.clock() - self.updated < max_age:
                 return self.snapshot
@@ -81,10 +111,24 @@ class ServerSync:
                 raise
             self.snapshot = merged
             self.updated = self.clock()
+            # A user refresh can shorten an idle wait. Never postpone a background check.
+            candidate = self.updated if self.failures else self.updated + self.polling.interval(merged)
+            if candidate < self.due:
+                self.due = candidate
+                self.wake.set()
             return merged
+
+    async def wait_due(self):
+        while (remaining := self.due - self.clock()) > 0:
+            self.wake.clear()
+            try:
+                await asyncio.wait_for(self.wake.wait(), timeout=remaining)
+            except TimeoutError:
+                return
 
     def record_check(self, success):
         self.failures = 0 if success else self.failures + 1
+        self.due = self.clock() + self.polling.interval(self.snapshot, self.failures)
         if not self.offline and self.failures >= 3:
             self.offline = True
             return "offline"
