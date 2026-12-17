@@ -21,3 +21,35 @@
 ## Откат
 
 Останови новую версию. Верни предыдущие образ и конфигурацию с их исходными параметрами Redis. При необходимости восстанови сохранённую копию Redis в отдельном экземпляре. Запусти только один бот с данным токеном. Откат приложения не отменяет команды, уже выполненные qBittorrent.
+
+## История исходного проекта
+
+## V2.1 - 20/01/2024
+
+### Added
+
+- Add multiple language support (`en`, `it`, `ru_UA`, `uk_UA`)
+- Add proxy settings
+- Add contribuiting section
+
+### Fixed
+
+- Fixed user is not authorized message
+
+## V2 - 21/12/2023
+
+### Added
+
+- Export torrents
+- Users permissions
+- Toggle speed limit
+- Edit settings from the bot
+- Multiple torrent client support
+- Check client connection
+- Docs
+
+### Changed
+
+- New progress bar
+- New menu
+- new configuration file
