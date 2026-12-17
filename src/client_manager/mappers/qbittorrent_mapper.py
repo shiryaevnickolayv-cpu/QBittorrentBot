@@ -18,4 +18,8 @@ class QBittorrentMapper(Mapper):
         return Torrent(
             item.hash, item.name, item.progress, item.dlspeed, item.upspeed,
             item.state, item.size, item.eta, item.category,
+            num_seeds=getattr(item, "num_seeds", None),
+            num_leechs=getattr(item, "num_leechs", None),
+            ratio=getattr(item, "ratio", None),
+            added_on=getattr(item, "added_on", None),
         )

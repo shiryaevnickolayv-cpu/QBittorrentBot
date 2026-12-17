@@ -1,7 +1,12 @@
 from typing import Optional
+from dataclasses import asdict
+from html import escape
+from aiogram.utils.i18n import get_i18n
+from qbittorrentapi.exceptions import APIError
+from src.bot.presentation import View, SORTS, dashboard
 import logging
 
-from src.client_manager.live import listing
+from src.client_manager.live import listing, snapshot
 from src.server_sync import matches
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
@@ -13,46 +18,44 @@ from src.settings import Settings
 from src.client_manager.client_repo import ClientRepo
 from src.utils import convert_size, convert_speed, get_user_from_config, paginate, status_icon, truncate_name
 from src.settings.enums import UserRolesEnum
-from src.bot.filters.callbacks import CategoryAction, CategoryMenu, ListMenu, ListPage, ListSelect, TorrentInfo, SettingsMenu, DeleteMenu, PauseResumeMenu, Menu
+from src.bot.filters.callbacks import CategoryAction, ListMenu, ListPage, ListSelect, TorrentInfo, SettingsMenu, Menu
 
 logger = logging.getLogger(__name__)
+
+
+def tr(ru, en):
+    return ru if get_i18n().current_locale == "ru" else en
+
+
+def button(text, data):
+    return InlineKeyboardButton(text=text, callback_data=data if isinstance(data, str) else data.pack())
 
 
 async def send_menu(bot: Bot, state: FSMContext, settings: Settings, chat_id: int, message_id: Optional[int] = None) -> None:
     user = get_user_from_config(chat_id, settings)
 
-    # Build buttons
-    buttons = [
-        [InlineKeyboardButton(text=_("📝 List"), callback_data=ListMenu().pack())]
-    ]
-
-    if user.role in [UserRolesEnum.Manager, UserRolesEnum.Administrator]:
-        buttons += [
-            [
-                InlineKeyboardButton(
-                    text=_("➕ Add Magnet"),
-                    callback_data=CategoryAction(action="add_magnet").pack()
-                ),
-                InlineKeyboardButton(
-                    text=_("➕ Add Torrent"),
-                    callback_data=CategoryAction(action="add_torrent").pack()
-                )
-            ],
-            [InlineKeyboardButton(text=_("⏯ Pause/Resume"), callback_data=PauseResumeMenu().pack())]
-        ]
-
-    if user.role == UserRolesEnum.Administrator:
-        buttons += [
-            [InlineKeyboardButton(text=_("🗑 Delete"), callback_data=DeleteMenu().pack())],
-            [InlineKeyboardButton(text=_("📂 Categories"), callback_data=CategoryMenu().pack())],
-            [InlineKeyboardButton(text=_("⚙️ Settings"), callback_data=SettingsMenu().pack())]
-        ]
-
     await state.clear()
-
+    try:
+        current = await snapshot(settings, max_age=0)
+    except APIError as exc:
+        logger.warning("Dashboard unavailable: %s", type(exc).__name__)
+        current = None
+    buttons = [
+        [button(tr("📋 Торренты", "📋 Torrents"), ListMenu()),
+         button(tr("🔎 Поиск", "🔎 Search"), "browse:global")],
+    ]
+    if current and current.select("errors"):
+        buttons.append([button(tr("⚠️ Показать ошибки", "⚠️ Show errors"), ListPage(status="errors", page=1))])
+    if user and user.role in {UserRolesEnum.Manager, UserRolesEnum.Administrator}:
+        buttons.append([button("➕ Magnet", CategoryAction(action="add_magnet")),
+                        button("➕ .torrent", CategoryAction(action="add_torrent"))])
+        tools = [button(tr("🛠 Управление", "🛠 Manage"), "browse:manage")]
+        if user.role == UserRolesEnum.Administrator:
+            tools.append(button(_("⚙️ Settings"), SettingsMenu()))
+        buttons.append(tools)
+    buttons.append([button(tr("🔄 Обновить", "🔄 Refresh"), Menu())])
     markup = InlineKeyboardMarkup(inline_keyboard=buttons)
-
-    text = _("Welcome to QBittorrent Bot")
+    text = dashboard(current, get_i18n().current_locale == "ru")
     if message_id:
         await _edit_or_send(bot, chat_id, message_id, text, markup)
     else:
@@ -114,6 +117,8 @@ async def list_active_torrents(
     callback: Optional[str] = None,
     status_filter: Optional[str] = None,
     page: int = 1,
+    view: View | None = None,
+    state: FSMContext | None = None,
 ) -> None:
     repository_class = ClientRepo.get_client_manager(settings.client.type)
     manager = repository_class(settings)
@@ -135,7 +140,7 @@ async def list_active_torrents(
                 text = _("{label} ({count})").format(label=_(label), count=counts[status])
                 row.append(InlineKeyboardButton(text=text, callback_data=ListPage(status=status, page=1).pack()))
             buttons.append(row)
-        buttons.append([InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())])
+        buttons.append([button(tr("🔎 Поиск", "🔎 Search"), "browse:global"), button(_("🏠 Menu"), Menu())])
         await _edit_or_send(bot, chat_id, message_id, _("Choose a section"), InlineKeyboardMarkup(inline_keyboard=buttons))
         return
 
@@ -194,25 +199,39 @@ async def list_active_torrents(
         )
         return
 
+    view = view or View(message_id, status_filter or "all", page)
+    torrents = view.apply(torrents)
+    page_items, page, total_pages = paginate(torrents, page)
+    view.page = page
+    if state is not None:
+        await state.clear()
+        await state.set_data({"browse": asdict(view)})
+    controls = [
+        button(tr("🔎 Поиск", "🔎 Search"), "browse:search"),
+        button("↕ " + tr(*SORTS[view.order]), "browse:sort"),
+    ]
+    if view.query:
+        controls.append(button(tr("✕ Сбросить", "✕ Clear"), "browse:clear"))
+    query_line = f"🔎 <b>{escape(view.query)}</b>\n" if view.query else ""
     if not torrents:
         await _edit_or_send(
             bot,
             chat_id,
             message_id,
-            _("This section is empty"),
-            InlineKeyboardMarkup(inline_keyboard=[back_and_menu]),
+            query_line + (_("This section is empty") if not view.query else tr("Ничего не найдено", "No matches")),
+            InlineKeyboardMarkup(inline_keyboard=[controls, back_and_menu]),
         )
         return
 
-    page_items, page, total_pages = paginate(torrents, page)
     section_names = {
+        "errors": tr("Ошибки", "Errors"),
         "downloading": _("Downloading"),
         "seeding": _("Seeding"),
         "completed": _("Completed"),
         "stopped": _("Paused"),
         "all": _("All"),
     }
-    header = _("{section}: {count} · ⬇️ {download_speed} · ⬆️ {upload_speed} · Free {free_space}").format(
+    header = query_line + _("{section}: {count} · ⬇️ {download_speed} · ⬆️ {upload_speed} · Free {free_space}").format(
         section=section_names[status_filter],
         count=len(torrents),
         download_speed=convert_speed(sum(t.dlspeed for t in torrents)),
@@ -225,7 +244,7 @@ async def list_active_torrents(
         [InlineKeyboardButton(text=_torrent_button_text(torrent), callback_data=TorrentInfo(torrent_hash=torrent.hash).pack())]
         for torrent in page_items
     )
-    buttons.extend([_navigation_row(status_filter, page, total_pages), back_and_menu])
+    buttons.extend([controls, back_and_menu])
     await _edit_or_send(bot, chat_id, message_id, header, InlineKeyboardMarkup(inline_keyboard=buttons))
 
 

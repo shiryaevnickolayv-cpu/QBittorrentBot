@@ -13,3 +13,7 @@ class Torrent:
     size: int
     eta: int
     category: Union[str, None]
+    num_seeds: int | None = None
+    num_leechs: int | None = None
+    ratio: float | None = None
+    added_on: int | None = None

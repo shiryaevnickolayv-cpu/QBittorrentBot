@@ -1,19 +1,20 @@
 from aiogram import Bot, Router
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.types import BufferedInputFile, CallbackQuery
-from aiogram.utils.i18n import gettext as _
+from aiogram.utils.i18n import gettext as _, get_i18n
+from src.bot.presentation import card
 
 from src.client_manager.client_repo import ClientRepo
 from src.settings import Settings
 from aiogram.fsm.context import FSMContext
 from src.bot.dialog import Dialog, begin
-from src.utils import get_user_from_config, convert_size, convert_eta, format_progress, escape_html, is_rename_blocked
+from src.utils import get_user_from_config, is_rename_blocked
 
 from src.bot.filters.callbacks import TorrentInfo, Export, Pause, Resume, DeleteOne, Menu, EditTorrentCategory
 from src.bot.filters.callbacks import RenameMenu, RenameTorrent, RenameFiles, RenamePath
 from src.bot.filters import HasRole
 from src.settings.enums import UserRolesEnum
-from src.bot.handlers.common import _edit_or_send, list_categories
+from src.bot.handlers.common import _edit_or_send, list_categories, button, tr
 
 STATE_LABELS = {
     "downloading": "Downloading",
@@ -53,45 +54,22 @@ async def show_torrent_info(bot: Bot, chat_id: int, message_id: int, settings: S
     repository_class = ClientRepo.get_client_manager(settings.client.type)
     torrent = await repository_class(settings).get_torrent(torrent_hash)
 
-    text_to_send = f"{escape_html(torrent.name)}\n"
-    if torrent.progress == 1:
-        text_to_send += _("<b>COMPLETED</b>\n")
-    else:
-        text_to_send += format_progress(torrent.progress)
-
-    if "stalled" not in torrent.state:
-        text_to_send += _("<b>State:</b> {current_state} \n<b>Download Speed:</b> {download_speed}/с\n<b>Upload Speed:</b> {upload_speed}/с\n").format(
-            current_state=escape_html(state_label(torrent.state)),
-            download_speed=convert_size(torrent.dlspeed),
-            upload_speed=convert_size(torrent.upspeed),
-        )
-
-    text_to_send += _("<b>Size:</b> {torrent_size}\n").format(torrent_size=convert_size(torrent.size))
-    if "stalled" not in torrent.state:
-        text_to_send += _("<b>ETA:</b> {torrent_eta}\n").format(torrent_eta=convert_eta(int(torrent.eta)))
-    if torrent.category:
-        text_to_send += _("<b>Category:</b> {torrent_category}\n").format(torrent_category=escape_html(torrent.category))
-
-    buttons = [
-        [
-            InlineKeyboardButton(text=_("💾 Export torrent"), callback_data=Export(torrent_hash=torrent_hash).pack()),
-            InlineKeyboardButton(text=_("📝 Edit Category"), callback_data=EditTorrentCategory(torrent_hash=torrent_hash).pack()),
-        ],
-        [
-            InlineKeyboardButton(text=_("⏸ Pause"), callback_data=Pause(torrent_hash=torrent_hash).pack()),
-            InlineKeyboardButton(text=_("▶️ Resume"), callback_data=Resume(torrent_hash=torrent_hash).pack()),
-        ],
-        [
-            InlineKeyboardButton(text=_("✏️ Rename"), callback_data=RenameMenu(torrent_hash=torrent_hash).pack()),
-            InlineKeyboardButton(text=_("🗑 Delete"), callback_data=DeleteOne(torrent_hash=torrent_hash).pack()),
-        ],
-        [InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())],
-    ]
+    text_to_send = card(torrent, state_label(torrent.state), get_i18n().current_locale == "ru")
     viewer = get_user_from_config(chat_id, settings)
-    if viewer and viewer.role == UserRolesEnum.Manager:
-        buttons[2].pop()
-    elif not viewer or viewer.role != UserRolesEnum.Administrator:
-        buttons = [[buttons[0][0]], buttons[-1]]
+    buttons = []
+    if viewer and viewer.role in {UserRolesEnum.Manager, UserRolesEnum.Administrator}:
+        stopped = torrent.state in {"stoppedDL", "stoppedUP", "pausedDL", "pausedUP"}
+        toggle = (button(_("▶️ Resume"), Resume(torrent_hash=torrent_hash)) if stopped
+                  else button(_("⏸ Pause"), Pause(torrent_hash=torrent_hash)))
+        buttons.append([toggle, button(_("📝 Edit Category"), EditTorrentCategory(torrent_hash=torrent_hash))])
+        buttons.append([button(_("✏️ Rename"), RenameMenu(torrent_hash=torrent_hash)),
+                        button(_("💾 Export torrent"), Export(torrent_hash=torrent_hash))])
+        if viewer.role == UserRolesEnum.Administrator:
+            buttons.append([button(_("🗑 Delete"), DeleteOne(torrent_hash=torrent_hash))])
+    else:
+        buttons.append([button(_("💾 Export torrent"), Export(torrent_hash=torrent_hash))])
+    buttons.append([button(tr("‹ К списку", "‹ Back"), "browse:back"),
+                    button("🔄", TorrentInfo(torrent_hash=torrent_hash)), button(_("🏠 Menu"), Menu())])
     markup = InlineKeyboardMarkup(inline_keyboard=buttons)
     await _edit_or_send(bot, chat_id, message_id, text_to_send, markup)
 
@@ -107,7 +85,8 @@ def get_router():
         bot: Bot,
         state: FSMContext,
     ) -> None:
-        await state.clear()
+        if await state.get_state() is not None:
+            await state.clear()
         await show_torrent_info(
             bot,
             callback_query.from_user.id,

@@ -89,7 +89,7 @@ def test_paginated_list_rows_are_flat_buttons(monkeypatch, i18n_context):
     rows = markup.inline_keyboard
     nav_labels = [button.text for button in rows[0]]
     assert "2/3" in nav_labels
-    assert len(rows) == 1 + 8 + 2  # навигация сверху, 8 торрентов, навигация и меню снизу
+    assert len(rows) == 1 + 8 + 2  # навигация сверху, 8 торрентов, поиск, сортировка и меню снизу
     for row in rows:
         assert isinstance(row, list)
         for button in row:
@@ -114,10 +114,31 @@ def test_last_page_clamps(monkeypatch, i18n_context):
 def test_empty_section(monkeypatch, i18n_context):
     text, markup = render(monkeypatch, [], status_filter="downloading", page=1)
     assert "пусто" in text.lower() or "Пусто" in text
-    assert len(markup.inline_keyboard) == 1
+    assert markup.inline_keyboard[0][0].callback_data == "browse:search"
+    assert markup.inline_keyboard[-1][-1].callback_data == "menu"
 
 
 def test_select_page_callback_data_roundtrip():
     packed = ListSelect(action="pause", status="all", page=3).pack()
     restored = ListSelect.unpack(packed)
     assert (restored.action, restored.status, restored.page) == ("pause", "all", 3)
+
+
+def test_search_filters_before_pagination(monkeypatch, i18n_context):
+    from src.bot.presentation import View
+
+    items = [torrent(i) for i in range(20)]
+    items[17].name = "Номер <A> & B"
+    text, markup = render(monkeypatch, items, status_filter="all", view=View(1, query="<a> &"))
+    assert "&lt;a&gt; &amp;" in text
+    assert markup.inline_keyboard[1][0].callback_data.endswith(items[17].hash)
+    assert markup.inline_keyboard[0][1].text == "1/1"
+    assert markup.inline_keyboard[-2][-1].callback_data == "browse:clear"
+
+
+def test_empty_search_can_be_reset(monkeypatch, i18n_context):
+    from src.bot.presentation import View
+
+    text, markup = render(monkeypatch, [torrent(1)], status_filter="all", view=View(1, query="XYZ"))
+    assert "Ничего не найдено" in text
+    assert markup.inline_keyboard[0][-1].callback_data == "browse:clear"

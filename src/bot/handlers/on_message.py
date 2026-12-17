@@ -17,7 +17,9 @@ from aiogram.fsm.context import FSMContext
 from src.bot.dialog import Dialog, begin, allowed
 from src.utils import escape_html, get_user_from_config, is_rename_blocked, parse_setting_value, validate_name
 
-from .common import send_menu
+from .common import send_menu, list_active_torrents, tr
+from src.bot.dialog import Search
+from src.bot.presentation import View
 from .callbacks.settings.settings_callbacks import setting_label
 from .callbacks.torrent_info import show_torrent_info
 
@@ -176,6 +178,22 @@ def get_router():
         if message.text in {"Cancel", "Отмена"} and action:
             await state.clear()
             await message.reply(_("Cancelled"))
+            return
+
+        if action == Search.text.state:
+            query = (message.text or "").strip()
+            if not 1 <= len(query) <= 100:
+                await message.reply(tr("Введи от 1 до 100 символов.", "Enter 1 to 100 characters."))
+                return
+            saved = (await state.get_data()).get("browse")
+            if not saved:
+                await state.clear()
+                await message.reply(_("Cancelled"))
+                return
+            view = View(**saved)
+            view.query, view.page = query, 1
+            await list_active_torrents(bot, message.from_user.id, view.message_id, settings,
+                                       status_filter=view.status, view=view, state=state)
             return
 
         if action is None and message.document:

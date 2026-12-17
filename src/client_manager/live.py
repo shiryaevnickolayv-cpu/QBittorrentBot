@@ -4,7 +4,7 @@ import logging
 import qbittorrentapi
 from qbittorrentapi.exceptions import APIError
 
-from src.server_sync import ServerSync
+from src.server_sync import ServerSync, matches
 
 logger = logging.getLogger(__name__)
 
@@ -41,4 +41,6 @@ async def listing(settings, manager, status=None):
             return current.select(status), current.server.get("free_space_on_disk")
         except APIError as exc:
             logger.warning("Falling back to torrents/info: %s", type(exc).__name__)
+    if status == "errors":
+        return [t for t in await manager.get_torrents() if matches(t, status)], None
     return await manager.get_torrents(status_filter=status), None

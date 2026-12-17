@@ -4,6 +4,10 @@ from aiogram.fsm.state import State, StatesGroup
 from src.settings.enums import UserRolesEnum as Role
 
 
+class Search(StatesGroup):
+    text = State()
+
+
 class Dialog(StatesGroup):
     magnet = State()
     torrent = State()

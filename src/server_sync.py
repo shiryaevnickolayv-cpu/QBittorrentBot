@@ -10,6 +10,8 @@ from src.client_manager.entities.torrent import Torrent
 def matches(item, status):
     if status in (None, "all"):
         return True
+    if status == "errors":
+        return item.state in {"error", "missingFiles"}
     if status == "completed":
         return item.progress >= 1
     if status == "downloading":
@@ -44,7 +46,8 @@ class Snapshot:
                 raise ValueError("Invalid torrent update")
             previous = rows.get(key)
             values = vars(previous).copy() if previous else {"hash": key, "category": ""}
-            for name in ("name", "progress", "dlspeed", "upspeed", "state", "size", "eta", "category"):
+            for name in ("name", "progress", "dlspeed", "upspeed", "state", "size", "eta", "category",
+                         "num_seeds", "num_leechs", "ratio", "added_on"):
                 if name in changes:
                     values[name] = changes[name]
             rows[key] = Torrent(**values)
