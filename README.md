@@ -8,21 +8,55 @@ Telegram-бот для управления qBittorrent в личном чате
 
 Нужны Docker с Compose v2, токен от [BotFather](https://t.me/BotFather), числовой Telegram ID и доступный из контейнера qBittorrent с Web UI. Для предпросмотра используй qBittorrent 5.2+ с Web API 2.11.9 или новее. Целевая версия клиента — 5.3.0.
 
-1. Получи код этой ветки.
+1. Скачай образ и сохрани пример ниже как `compose.yaml`.
 
 ```sh
-git clone --branch v4-release --single-branch https://github.com/shiryaevnickolayv-cpu/QBittorrentBot.git
-cd QBittorrentBot
+docker pull ghcr.io/shiryaevnickolayv-cpu/qbittorrent-bot:latest
 ```
 
-2. Создай каталог `data` и скопируй туда [config.example.yml](config.example.yml) под именем `config.yml`. При обновлении сохрани копию имеющегося конфига и данных Redis. Не затирай их примером.
+```yaml
+services:
+  bot:
+    image: ghcr.io/shiryaevnickolayv-cpu/qbittorrent-bot:latest
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - type: bind
+        source: ./data/config.yml
+        target: /app/data/config.yml
+        read_only: true
+        bind:
+          create_host_path: false
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - cache:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  cache:
+```
+
+2. Создай каталог `data` и скопируй туда [config.example.yml](config.example.yml) под именем `config.yml`.
 3. В локальной копии укажи токен, собственный ID, адрес, логин и пароль Web UI. Роль `administrator` позволяет удалять данные. Не оставляй демонстрационный ID. Внутри контейнера `localhost` указывает на сам контейнер. Используй доступный сетевой адрес qBittorrent. Не открывай Web UI в интернет ради бота.
 4. На Linux дай UID 10001 доступ на чтение к файлу настроек. Секреты не включаются в образ. Контейнер монтирует конфигурацию только для чтения. После замены файла пересоздай контейнер бота.
 5. Для первой проверки используй отдельные токен и клиент. Не запускай параллельно два polling-процесса с одинаковым токеном.
 
 ```sh
 docker compose config --quiet
-docker compose build bot
 docker compose run --rm --no-deps bot python -m src.preflight
 docker compose up -d
 docker compose logs --tail=80 bot
@@ -64,6 +98,15 @@ uv run --locked python -m src.main
 ```
 
 ## Сборка
+
+Для сборки из исходников используй `compose.yaml` из репозитория. Подготовь `data/config.yml` по инструкции выше.
+
+```sh
+git clone https://github.com/shiryaevnickolayv-cpu/QBittorrentBot.git
+cd QBittorrentBot
+docker compose build bot
+docker compose up -d
+```
 
 Workflow Verify release проверяет тесты, сборку и импорт приложения без сети. При ручном запуске он сохраняет архив образа Linux amd64 на семь дней. Публикация в Docker Hub отключена.
 
