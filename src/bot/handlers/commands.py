@@ -11,7 +11,7 @@ from aiogram.utils.i18n import gettext as _
 
 import psutil
 
-from src.redis_helper.wrapper import RedisWrapper
+from aiogram.fsm.context import FSMContext
 from src.utils import convert_size
 from src.settings import Settings
 
@@ -39,15 +39,15 @@ def get_router():
 
 
     @router.message(CommandStart(), IsAuthorizedUser())
-    async def start_command(message: Message, redis: RedisWrapper, bot: Bot, settings: Settings) -> None:
+    async def start_command(message: Message, state: FSMContext, bot: Bot, settings: Settings) -> None:
         """Start the bot."""
-        await redis.delete(f"action:{message.from_user.id}")
+        await state.clear()
         # Снимаем у клиента старую нижнюю клавиатуру, если она осталась от прежней версии
         sent = await message.answer(
             _("Welcome to QBittorrent Bot"),
             reply_markup=ReplyKeyboardRemove(),
         )
-        await send_menu(bot, redis, settings, message.chat.id, sent.message_id)
+        await send_menu(bot, state, settings, message.chat.id, sent.message_id)
 
 
     @router.message(Command("stats"), IsAuthorizedUser())

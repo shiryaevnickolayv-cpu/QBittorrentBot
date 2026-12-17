@@ -4,7 +4,7 @@ from aiogram.types import CallbackQuery
 from src.bot.filters.callbacks import ListMenu, ListPage, ListSelect, Menu
 from src.bot.handlers.common import list_active_torrents, send_menu
 from src.settings import Settings
-from src.redis_helper.wrapper import RedisWrapper
+from aiogram.fsm.context import FSMContext
 
 
 def get_router():
@@ -41,8 +41,8 @@ def get_router():
         await callback_query.answer()
 
     @router.callback_query(Menu.filter())
-    async def menu_callback(callback_query: CallbackQuery, callback_data: Menu, bot: Bot, redis: RedisWrapper, settings: Settings) -> None:
-        await send_menu(bot, redis, settings, callback_query.from_user.id, callback_query.message.message_id)
+    async def menu_callback(callback_query: CallbackQuery, callback_data: Menu, bot: Bot, state: FSMContext, settings: Settings) -> None:
+        await send_menu(bot, state, settings, callback_query.from_user.id, callback_query.message.message_id)
         await callback_query.answer()
 
     return router

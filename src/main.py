@@ -2,6 +2,8 @@ import asyncio
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher
+from aiogram.fsm.storage.memory import SimpleEventIsolation
+from src.bot.filters import IsAuthorizedUser
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -39,10 +41,6 @@ async def main(base_path: Path) -> None:
         session=session
     )
 
-    # All handlers should be attached to the Router (or Dispatcher)
-    dp = Dispatcher()
-
-
     locales_path = Path(__file__).parent / "locales"
     i18n = I18n(path=locales_path, default_locale="en", domain="messages")
 
@@ -50,8 +48,8 @@ async def main(base_path: Path) -> None:
     redis_client = RedisWrapper(url=settings.redis.url)
     await redis_client.connect()
 
-    # register it in dp.dependencies
-    dp["redis"] = redis_client
+    dp = Dispatcher(storage=redis_client.dialog_storage(), events_isolation=SimpleEventIsolation())
+    dp.callback_query.filter(IsAuthorizedUser())
     dp["settings"] = settings
 
     dp.message.middleware(UserMiddleware(settings))
@@ -87,7 +85,9 @@ async def main(base_path: Path) -> None:
     try:
         await dp.start_polling(bot)
     finally:
+        scheduler.shutdown(wait=False)
         watcher_task.cancel()
+        await asyncio.gather(watcher_task, return_exceptions=True)
 
 
 if __name__ == "__main__":

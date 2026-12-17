@@ -22,8 +22,8 @@ class DeleteAll(CallbackData, prefix="delete_all"):
 
 
 class DeleteAllNoData(CallbackData, prefix="delete_all_no_data"):
-    pass
+    token: str
 
 
 class DeleteAllData(CallbackData, prefix="delete_all_data"):
-    pass
+    token: str

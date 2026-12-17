@@ -5,7 +5,8 @@ from aiogram.utils.i18n import gettext as _
 from src.client_manager.client_repo import ClientRepo
 from src.settings import Settings
 from src.settings.enums import UserRolesEnum
-from src.redis_helper.wrapper import RedisWrapper
+from aiogram.fsm.context import FSMContext
+from src.bot.dialog import Dialog, begin
 from src.utils import escape_html
 
 from src.bot.filters import HasRole
@@ -40,9 +41,8 @@ def get_router():
         )
 
     @router.callback_query(AddCategory.filter(), HasRole(UserRolesEnum.Administrator))
-    @router.callback_query(AddCategory.filter(), HasRole(UserRolesEnum.Manager))
-    async def add_category_callback(callback_query: CallbackQuery, bot: Bot, redis: RedisWrapper) -> None:
-        await redis.set(f"action:{callback_query.from_user.id}", "category_name")
+    async def add_category_callback(callback_query: CallbackQuery, bot: Bot, state: FSMContext) -> None:
+        await begin(state, Dialog.category_name)
         button = InlineKeyboardMarkup(
             inline_keyboard=[
                 [
@@ -68,7 +68,6 @@ def get_router():
 
 
     @router.callback_query(SelectCategory.filter(), HasRole(UserRolesEnum.Administrator))
-    @router.callback_query(SelectCategory.filter(), HasRole(UserRolesEnum.Manager))
     async def on_list_categories(callback_query: CallbackQuery, callback_data: SelectCategory, bot: Bot, settings: Settings):
         await list_categories(bot, callback_query.from_user.id, callback_query.message.message_id, settings, callback_data.action)
 
@@ -97,14 +96,14 @@ def get_router():
 
 
     @router.callback_query(ModifyCategory.filter(), HasRole(UserRolesEnum.Administrator))
-    async def modify_category_callback(callback_query: CallbackQuery, callback_data: ModifyCategory, bot: Bot, redis: RedisWrapper) -> None:
+    async def modify_category_callback(callback_query: CallbackQuery, callback_data: ModifyCategory, bot: Bot, state: FSMContext) -> None:
         buttons = [
             [
                 InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())
             ]
         ]
 
-        await redis.set(f"action:{callback_query.from_user.id}", f"category_dir_modify#{callback_data.category}")
+        await begin(state, Dialog.category_dir_modify, category=callback_data.category)
 
         await bot.edit_message_text(
             chat_id=callback_query.from_user.id,
@@ -148,21 +147,17 @@ def get_router():
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons)
             )
 
-    @router.callback_query(ChangeTorrentCategory.filter())
-    async def edit_torrent_cateogry(callback_query: CallbackQuery, callback_data: ChangeTorrentCategory, settings: Settings, bot: Bot, redis: RedisWrapper):
+    @router.callback_query(ChangeTorrentCategory.filter(), HasRole(UserRolesEnum.Manager))
+    @router.callback_query(ChangeTorrentCategory.filter(), HasRole(UserRolesEnum.Administrator))
+    async def edit_torrent_cateogry(callback_query: CallbackQuery, callback_data: ChangeTorrentCategory, settings: Settings, bot: Bot, state: FSMContext):
         repository_class = ClientRepo.get_client_manager(settings.client.type)
-        await repository_class(settings).get_categories()
-
+        await repository_class(settings).set_torrents_category(
+            category=callback_data.category, torrent_hashes=callback_data.torrent_hash
+        )
         await callback_query.answer(
-            text=_(
-                "Torrent category changed to {category}"
-                    .format(
-                        category=callback_data.category
-                    )
-                ),
-                show_alert=True
-            )
-
-        await send_menu(bot, redis, settings, callback_query.from_user.id, callback_query.message.message_id)
+            _("Torrent category changed to {category}").format(category=callback_data.category),
+            show_alert=True,
+        )
+        await send_menu(bot, state, settings, callback_query.from_user.id, callback_query.message.message_id)
 
     return router

@@ -3,10 +3,11 @@ import logging
 
 import psutil
 from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.i18n import gettext as _
 
-from src.redis_helper.wrapper import RedisWrapper
+from aiogram.fsm.context import FSMContext
 from src.settings import Settings
 from src.client_manager.client_repo import ClientRepo
 from src.utils import convert_size, convert_speed, get_user_from_config, paginate, status_icon, truncate_name
@@ -16,7 +17,7 @@ from src.bot.filters.callbacks import CategoryAction, CategoryMenu, ListMenu, Li
 logger = logging.getLogger(__name__)
 
 
-async def send_menu(bot: Bot, redis: RedisWrapper, settings: Settings, chat_id: int, message_id: Optional[int] = None) -> None:
+async def send_menu(bot: Bot, state: FSMContext, settings: Settings, chat_id: int, message_id: Optional[int] = None) -> None:
     user = get_user_from_config(chat_id, settings)
 
     # Build buttons
@@ -46,37 +47,26 @@ async def send_menu(bot: Bot, redis: RedisWrapper, settings: Settings, chat_id: 
             [InlineKeyboardButton(text=_("⚙️ Settings"), callback_data=SettingsMenu().pack())]
         ]
 
-    await redis.delete(f"action:{chat_id}")
+    await state.clear()
 
     markup = InlineKeyboardMarkup(inline_keyboard=buttons)
 
-    try:
-        if message_id:
-            await bot.edit_message_text(
-                chat_id=chat_id,
-                message_id=message_id,
-                text=_("Welcome to QBittorrent Bot"),
-                reply_markup=markup
-            )
-        else:
-            await bot.send_message(
-                chat_id=chat_id,
-                text=_("Welcome to QBittorrent Bot"),
-                reply_markup=markup
-            )
-    except Exception as e:
-        logger.warning(f"Failed to edit menu message, sending new one: {e}")
-        await bot.send_message(
-            chat_id=chat_id,
-            text=_("Welcome to QBittorrent Bot"),
-            reply_markup=markup
-        )
+    text = _("Welcome to QBittorrent Bot")
+    if message_id:
+        await _edit_or_send(bot, chat_id, message_id, text, markup)
+    else:
+        await bot.send_message(chat_id=chat_id, text=text, reply_markup=markup)
 
 
 async def _edit_or_send(bot: Bot, chat_id: int, message_id: int, text: str, markup: InlineKeyboardMarkup) -> None:
     try:
         await bot.edit_message_text(chat_id=chat_id, message_id=message_id, text=text, reply_markup=markup)
-    except Exception:
+    except TelegramBadRequest as exc:
+        reason = exc.message.lower()
+        if "message is not modified" in reason:
+            return
+        if not any(msg in reason for msg in ("message to edit not found", "message can't be edited")):
+            raise
         await bot.send_message(chat_id=chat_id, text=text, reply_markup=markup)
 
 
@@ -262,7 +252,7 @@ async def list_categories(
     repository_class_class = ClientRepo.get_client_manager(settings.client.type)
     categories = await repository_class_class(settings).get_categories()
 
-    if categories is None:
+    if not categories:
         buttons.append([InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())])
 
         await bot.edit_message_text(

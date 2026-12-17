@@ -1,6 +1,7 @@
 from io import BytesIO
 from typing import Union, List
 import logging
+import re
 
 import qbittorrentapi
 
@@ -78,34 +79,29 @@ class QbittorrentManager(ClientManager):
 
     async def delete_one_no_data(self, torrent_hash: str) -> None:
         logger.debug(f"Deleting torrent with hash {torrent_hash} without removing files")
-        async with self._client() as qbt:
-            await qbt.call(qbt.client.torrents_delete, delete_files=False, torrent_hashes=torrent_hash)
+        await self.delete_batch([torrent_hash], delete_files=False)
 
     async def delete_one_data(self, torrent_hash: str) -> None:
         logger.debug(f"Deleting torrent with hash {torrent_hash} + removing files")
+        await self.delete_batch([torrent_hash], delete_files=True)
+
+    async def delete_batch(self, hashes: list[str], *, delete_files: bool) -> None:
+        if not hashes:
+            return
+        if any(not re.fullmatch(r"[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?", h) for h in hashes):
+            raise ValueError("Invalid torrent hash")
         async with self._client() as qbt:
-            await qbt.call(qbt.client.torrents_delete, delete_files=True, torrent_hashes=torrent_hash)
+            await qbt.call(qbt.client.torrents_delete, delete_files=delete_files, torrent_hashes=hashes)
 
     async def delete_all_no_data(self) -> None:
-        logger.debug("Deleting all torrents")
-        async with self._client() as qbt:
-            for i in await qbt.call(qbt.client.torrents_info()):
-                await qbt.call(qbt.client.torrents_delete, delete_files=False, hashes=i.hash)
+        await self.delete_batch([t.hash for t in await self.get_torrents()], delete_files=False)
 
     async def delete_all_data(self) -> None:
-        logger.debug("Deleting all torrent + files")
-        async with self._client() as qbt:
-            for i in await qbt.call(qbt.client.torrents_info()):
-                await qbt.call(qbt.client.torrents_delete, delete_files=True, hashes=i.hash)
+        await self.delete_batch([t.hash for t in await self.get_torrents()], delete_files=True)
 
     async def get_categories(self):
         async with self._client() as qbt:
-            categories = qbt.client.torrent_categories.categories
-            if len(categories) > 0:
-                return categories
-
-            else:
-                return
+            return await qbt.call(lambda: qbt.client.torrent_categories.categories)
 
     async def set_torrents_category(self, category: str, torrent_hashes: str | List[str]):
         async with self._client() as qbt:
@@ -175,7 +171,7 @@ class QbittorrentManager(ClientManager):
     async def check_connection(self) -> str:
         logger.debug("Checking Qbt Connection")
         async with self._client() as qbt:
-            return qbt.client.app.version
+            return await qbt.call(lambda: qbt.client.app.version)
 
     async def export_torrent(self, torrent_hash: str) -> BytesIO:
         logger.debug(f"Exporting torrent with hash {torrent_hash}")
@@ -198,9 +194,9 @@ class QbittorrentManager(ClientManager):
 
     async def get_speed_limit_mode(self) -> bool:
         async with self._client() as qbt:
-            return qbt.client.transfer.speedLimitsMode == "1"
+            return str(await qbt.call(lambda: qbt.client.transfer.speedLimitsMode)) == "1"
 
     async def toggle_speed_limit(self) -> bool:
         async with self._client() as qbt:
             await qbt.call(qbt.client.transfer.setSpeedLimitsMode)
-            return qbt.client.transfer.speedLimitsMode == "1"
+            return str(await qbt.call(lambda: qbt.client.transfer.speedLimitsMode)) == "1"

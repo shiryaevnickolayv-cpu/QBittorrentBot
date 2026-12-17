@@ -10,7 +10,7 @@ from src.bot.handlers.common import send_menu, list_active_torrents
 from src.settings import Settings
 from src.settings.enums import UserRolesEnum
 from src.settings.user import User
-from src.redis_helper.wrapper import RedisWrapper
+from aiogram.fsm.context import FSMContext
 
 
 def get_router():
@@ -43,7 +43,7 @@ def get_router():
 
 
     @router.callback_query(DeleteOneNoData.filter(), HasRole(UserRolesEnum.Administrator))
-    async def delete_no_data_callback(callback_query: CallbackQuery, callback_data: DeleteOneNoData, bot: Bot, settings: Settings, redis: RedisWrapper, user: User) -> None:
+    async def delete_no_data_callback(callback_query: CallbackQuery, callback_data: DeleteOneNoData, bot: Bot, settings: Settings, state: FSMContext, user: User) -> None:
         if not callback_data.torrent_hash:
             await list_active_torrents(bot, callback_query.from_user.id, callback_query.message.message_id, settings, "delete_one_no_data")
 
@@ -51,11 +51,11 @@ def get_router():
             repository_class = ClientRepo.get_client_manager(settings.client.type)
             await repository_class(settings).delete_one_no_data(torrent_hash=callback_data.torrent_hash)
 
-            await send_menu(bot, redis, settings, callback_query.from_user.id, callback_query.message.message_id)
+            await send_menu(bot, state, settings, callback_query.from_user.id, callback_query.message.message_id)
 
 
     @router.callback_query(DeleteOneData.filter(), HasRole(UserRolesEnum.Administrator))
-    async def delete_with_data_callback(callback_query: CallbackQuery, callback_data: DeleteOneData, bot: Bot, settings: Settings, redis: RedisWrapper, user: User) -> None:
+    async def delete_with_data_callback(callback_query: CallbackQuery, callback_data: DeleteOneData, bot: Bot, settings: Settings, state: FSMContext, user: User) -> None:
         if not callback_data.torrent_hash:
             await list_active_torrents(bot, callback_query.from_user.id, callback_query.message.message_id, settings, "delete_one_data")
 
@@ -63,6 +63,6 @@ def get_router():
             repository_class = ClientRepo.get_client_manager(settings.client.type)
             await repository_class(settings).delete_one_data(torrent_hash=callback_data.torrent_hash)
 
-            await send_menu(bot, redis, settings, callback_query.from_user.id, callback_query.message.message_id)
+            await send_menu(bot, state, settings, callback_query.from_user.id, callback_query.message.message_id)
 
     return router

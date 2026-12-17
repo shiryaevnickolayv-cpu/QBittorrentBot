@@ -5,8 +5,9 @@ from aiogram.utils.i18n import gettext as _
 
 from src.client_manager.client_repo import ClientRepo
 from src.settings import Settings
-from src.redis_helper.wrapper import RedisWrapper
-from src.utils import convert_size, convert_eta, format_progress, escape_html, is_rename_blocked
+from aiogram.fsm.context import FSMContext
+from src.bot.dialog import Dialog, begin
+from src.utils import get_user_from_config, convert_size, convert_eta, format_progress, escape_html, is_rename_blocked
 
 from src.bot.filters.callbacks import TorrentInfo, Export, Pause, Resume, DeleteOne, Menu, EditTorrentCategory
 from src.bot.filters.callbacks import RenameMenu, RenameTorrent, RenameFiles, RenamePath
@@ -86,6 +87,11 @@ async def show_torrent_info(bot: Bot, chat_id: int, message_id: int, settings: S
         ],
         [InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())],
     ]
+    viewer = get_user_from_config(chat_id, settings)
+    if viewer and viewer.role == UserRolesEnum.Manager:
+        buttons[2].pop()
+    elif not viewer or viewer.role != UserRolesEnum.Administrator:
+        buttons = [[buttons[0][0]], buttons[-1]]
     markup = InlineKeyboardMarkup(inline_keyboard=buttons)
     try:
         await bot.edit_message_text(chat_id=chat_id, message_id=message_id, text=text_to_send, reply_markup=markup)
@@ -102,9 +108,9 @@ def get_router():
         callback_data: TorrentInfo,
         settings: Settings,
         bot: Bot,
-        redis: RedisWrapper,
+        state: FSMContext,
     ) -> None:
-        await redis.delete(f"action:{callback_query.from_user.id}")
+        await state.clear()
         await show_torrent_info(
             bot,
             callback_query.from_user.id,
@@ -120,7 +126,7 @@ def get_router():
         callback_query: CallbackQuery,
         callback_data: RenameMenu,
         settings: Settings,
-        redis: RedisWrapper,
+        state: FSMContext,
     ) -> None:
         repository_class = ClientRepo.get_client_manager(settings.client.type)
         torrent = await repository_class(settings).get_torrent(callback_data.torrent_hash)
@@ -128,7 +134,7 @@ def get_router():
             await callback_query.answer(_("Stop the torrent before renaming it"), show_alert=True)
             return
 
-        await redis.delete(f"action:{callback_query.from_user.id}")
+        await state.clear()
         buttons = [
             [InlineKeyboardButton(text=_("📛 Torrent name"), callback_data=RenameTorrent(torrent_hash=callback_data.torrent_hash).pack())],
             [InlineKeyboardButton(text=_("📁 Folder/file on disk"), callback_data=RenameFiles(torrent_hash=callback_data.torrent_hash).pack())],
@@ -144,7 +150,7 @@ def get_router():
         callback_query: CallbackQuery,
         callback_data: RenameTorrent,
         settings: Settings,
-        redis: RedisWrapper,
+        state: FSMContext,
     ) -> None:
         repository_class = ClientRepo.get_client_manager(settings.client.type)
         torrent = await repository_class(settings).get_torrent(callback_data.torrent_hash)
@@ -152,7 +158,7 @@ def get_router():
             await callback_query.answer(_("Stop the torrent before renaming it"), show_alert=True)
             return
 
-        await redis.set(f"action:{callback_query.from_user.id}", f"rename_torrent#{callback_data.torrent_hash}")
+        await begin(state, Dialog.rename_torrent, torrent_hash=callback_data.torrent_hash)
         markup = InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text=_("Cancel"), callback_data=RenameMenu(torrent_hash=callback_data.torrent_hash).pack())
         ]])
@@ -168,7 +174,7 @@ def get_router():
         callback_query: CallbackQuery,
         callback_data: RenameFiles,
         settings: Settings,
-        redis: RedisWrapper,
+        state: FSMContext,
     ) -> None:
         repository_class = ClientRepo.get_client_manager(settings.client.type)
         manager = repository_class(settings)
@@ -187,7 +193,7 @@ def get_router():
             for index, (path, is_folder) in enumerate(paths)
         ]
         buttons.append([InlineKeyboardButton(text=_("🔙 Back"), callback_data=RenameMenu(torrent_hash=callback_data.torrent_hash).pack())])
-        await redis.delete(f"action:{callback_query.from_user.id}")
+        await state.clear()
         await callback_query.message.edit_text(_("Choose a folder or file"), reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons))
         await callback_query.answer()
 
@@ -197,7 +203,7 @@ def get_router():
         callback_query: CallbackQuery,
         callback_data: RenamePath,
         settings: Settings,
-        redis: RedisWrapper,
+        state: FSMContext,
     ) -> None:
         repository_class = ClientRepo.get_client_manager(settings.client.type)
         manager = repository_class(settings)
@@ -211,10 +217,7 @@ def get_router():
             await callback_query.answer(_("The selected path no longer exists"), show_alert=True)
             return
         old_path = paths[callback_data.path_index][0]
-        await redis.set(
-            f"action:{callback_query.from_user.id}",
-            f"rename_path#{callback_data.torrent_hash}|{old_path}",
-        )
+        await begin(state, Dialog.rename_path, torrent_hash=callback_data.torrent_hash, old_path=old_path)
         markup = InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text=_("Cancel"), callback_data=RenameFiles(torrent_hash=callback_data.torrent_hash).pack())
         ]])
@@ -227,7 +230,8 @@ def get_router():
         file_bytes = await repository_class(settings).export_torrent(callback_data.torrent_hash)
         await bot.send_document(callback_query.from_user.id, BufferedInputFile(file_bytes.read(), file_bytes.name))
 
-    @router.callback_query(EditTorrentCategory.filter())
+    @router.callback_query(EditTorrentCategory.filter(), HasRole(UserRolesEnum.Manager))
+    @router.callback_query(EditTorrentCategory.filter(), HasRole(UserRolesEnum.Administrator))
     async def edit_torrent_cateogry(callback_query: CallbackQuery, callback_data: EditTorrentCategory, settings: Settings, bot: Bot):
         await list_categories(bot, callback_query.from_user.id, callback_query.message.message_id, settings, f"torrent_cat:{callback_data.torrent_hash}")
 

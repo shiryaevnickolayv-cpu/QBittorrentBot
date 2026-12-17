@@ -28,28 +28,29 @@ def user_filters(users: list[User], category: str):
 async def torrent_finished(bot: Bot, redis: RedisWrapper, settings: Settings, i18n_middleware: CustomI18nMiddleware):
     repository_class = ClientRepo.get_client_manager(settings.client.type)
 
-    for i in await repository_class(settings).get_torrents(status_filter="completed"):
-        if not await redis.exists(i.hash):
-
-            for user in user_filters(settings.users, i.category):
-                if user.notify:
-                    try:
-                        with i18n_middleware.i18n.context() as ctx:
-                            user_lang = user.locale if user.locale else ctx.default_locale
-
-                            ctx.use_locale(user_lang)
-                            await bot.send_message(
-                                user.user_id,
-                                _("Torrent {name} has finished downloading!"
-                                    .format(
-                                        name=escape_html(i.name)
-                                    )
-                                )
-                            )
-                    except Exception as e:
-                        logger.exception(e)
-
-            await redis.set(i.hash, 1)  # no TTL: an expired marker re-sends the notification
+    for torrent in await repository_class(settings).get_torrents(status_filter="completed"):
+        # Respect existing installations' completion markers.
+        if await redis.exists(torrent.hash):
+            continue
+        delivered = True
+        for user in user_filters(settings.users, torrent.category):
+            if not user.notify:
+                continue
+            key = f"delivered:{torrent.hash}:{user.user_id}"
+            if await redis.exists(key):
+                continue
+            try:
+                with i18n_middleware.i18n.context() as ctx:
+                    with ctx.use_locale(user.locale or ctx.default_locale):
+                        text = _("Torrent {name} has finished downloading!").format(name=escape_html(torrent.name))
+                        await bot.send_message(user.user_id, text)
+            except Exception:
+                delivered = False
+                logger.exception("Completion notification failed for user %s", user.user_id)
+            else:
+                await redis.set(key, 1)
+        if delivered:
+            await redis.set(torrent.hash, 1)
 
 
 async def watch_config(path: Path, settings: Settings):

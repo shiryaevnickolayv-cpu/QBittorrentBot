@@ -31,6 +31,14 @@ class RedisWrapper:
             logging.warning(f"Redis unavailable ({e}), using in-memory storage")
             self._client = self._emulator
 
+    def dialog_storage(self):
+        from aiogram.fsm.storage.memory import MemoryStorage
+        from aiogram.fsm.storage.redis import RedisStorage
+
+        if self._client is self._emulator:
+            return MemoryStorage()
+        return RedisStorage(redis=self._client, state_ttl=1800, data_ttl=1800)
+
     # Unified API
     async def get(self, key: str) -> Optional[Any]:
         return await self._client.get(key)

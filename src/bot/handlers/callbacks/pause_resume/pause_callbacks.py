@@ -15,6 +15,7 @@ from src.settings.enums import UserRolesEnum
 def get_router():
     router = Router()
 
+    @router.callback_query(PauseResumeMenu.filter(), HasRole(UserRolesEnum.Manager))
     @router.callback_query(PauseResumeMenu.filter(), HasRole(UserRolesEnum.Administrator))
     async def menu_pause_resume_callback(callback_query: CallbackQuery, callback_data: PauseResumeMenu, bot: Bot) -> None:
         await bot.edit_message_text(

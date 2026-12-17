@@ -4,7 +4,8 @@ from aiogram.utils.i18n import gettext as _
 
 from src.settings import Settings
 from src.settings.enums import UserRolesEnum
-from src.redis_helper.wrapper import RedisWrapper
+from aiogram.fsm.context import FSMContext
+from src.bot.dialog import Dialog, begin
 
 from src.bot.filters import HasRole
 from src.bot.filters.callbacks import SettingsMenu, Menu, EditClientMenu, ReloadSettingsMenu, ToggleSpeedLimit, CheckConnection
@@ -148,9 +149,9 @@ def get_router():
         callback_data: EditClientMenu,
         bot: Bot,
         settings: Settings,
-        redis: RedisWrapper,
+        state: FSMContext,
     ) -> None:
-        await redis.delete(f"action:{callback_query.from_user.id}")
+        await state.clear()
         await show_client_settings(bot, callback_query.from_user.id, callback_query.message.message_id, settings)
         await callback_query.answer()
 
@@ -160,9 +161,9 @@ def get_router():
         callback_data: ClientSection,
         bot: Bot,
         settings: Settings,
-        redis: RedisWrapper,
+        state: FSMContext,
     ) -> None:
-        await redis.delete(f"action:{callback_query.from_user.id}")
+        await state.clear()
         await show_client_section(
             bot,
             callback_query.from_user.id,
@@ -177,7 +178,7 @@ def get_router():
         callback_query: CallbackQuery,
         callback_data: SettingEdit,
         settings: Settings,
-        redis: RedisWrapper,
+        state: FSMContext,
     ) -> None:
         section = setting_section(callback_data.key)
         back_button = InlineKeyboardButton(text=_("Cancel"), callback_data=ClientSection(section=section).pack())
@@ -191,7 +192,7 @@ def get_router():
             await callback_query.answer()
             return
 
-        await redis.set(f"action:{callback_query.from_user.id}", f"setting#{callback_data.key}")
+        await begin(state, Dialog.setting, key=callback_data.key)
         await callback_query.message.edit_text(_(SETTING_PROMPTS[callback_data.key]), reply_markup=InlineKeyboardMarkup(inline_keyboard=[[back_button]]))
         await callback_query.answer()
 
