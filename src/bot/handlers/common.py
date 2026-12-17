@@ -53,6 +53,7 @@ async def send_menu(bot: Bot, state: FSMContext, settings: Settings, chat_id: in
         if user.role == UserRolesEnum.Administrator:
             tools.append(button(_("⚙️ Settings"), SettingsMenu()))
         buttons.append(tools)
+    buttons.append([button(tr("📊 Трафик и оповещения", "📊 Traffic & alerts"), "alerts:show")])
     buttons.append([button(tr("🔄 Обновить", "🔄 Refresh"), Menu())])
     markup = InlineKeyboardMarkup(inline_keyboard=buttons)
     text = dashboard(current, get_i18n().current_locale == "ru")

@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 
 import yaml
-from pydantic import BaseModel, PrivateAttr
+from pydantic import BaseModel, PrivateAttr, Field
 from src.server_sync import ServerSync
 
 from src.utils import inejct_new_config_data
@@ -16,6 +16,10 @@ from .redis import Redis
 class Settings(BaseModel):
     _intake: object | None = PrivateAttr(default=None)
     _sync: ServerSync | None = PrivateAttr(default=None)
+    free_gib: int = Field(default=100, ge=0)
+    stalled_minutes: int = Field(default=30, ge=1)
+    digest_hour: int = Field(default=21, ge=0, le=23)
+    utc_offset: int = Field(default=3, ge=-12, le=14)
     client: Client
     telegram: Telegram
     users: list[User]

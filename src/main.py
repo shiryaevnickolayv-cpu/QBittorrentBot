@@ -12,6 +12,7 @@ from aiogram.utils.i18n import I18n
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from src.bot.handlers.monitor import collect, get_router as monitor_router
 from src.bot.handlers.intake import get_router as intake_router
 from src.bot.handlers import get_commands_router, get_on_message_router
 from src.bot.handlers.callbacks import get_category_router, get_add_torrents_router, get_list_router, \
@@ -53,6 +54,7 @@ async def main(base_path: Path) -> None:
     dp = Dispatcher(storage=redis_client.dialog_storage(), events_isolation=SimpleEventIsolation())
     dp.callback_query.filter(IsAuthorizedUser())
     dp["settings"] = settings
+    dp["redis"] = redis_client
 
     dp.message.middleware(UserMiddleware(settings))
     dp.callback_query.middleware(UserMiddleware(settings))
@@ -63,6 +65,7 @@ async def main(base_path: Path) -> None:
     dp.callback_query.middleware(ClientErrors())
 
     # register routers
+    dp.include_router(monitor_router())
     dp.include_router(intake_router())
     dp.include_router(get_on_message_router())
     dp.include_router(get_commands_router())
@@ -81,6 +84,8 @@ async def main(base_path: Path) -> None:
     scheduler = AsyncIOScheduler()
     scheduler.add_job(torrent_finished, "interval", args=[bot, redis_client, settings, CustomI18nMiddleware(i18n)], seconds=60)
     scheduler.add_job(monitor_server, "interval", args=[bot, settings], seconds=15,
+                      coalesce=True, max_instances=1)
+    scheduler.add_job(collect, "interval", args=[bot, redis_client, settings], seconds=60,
                       coalesce=True, max_instances=1)
     scheduler.start()
 
