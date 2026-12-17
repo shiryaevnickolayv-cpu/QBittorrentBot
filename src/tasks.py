@@ -1,4 +1,5 @@
 from aiogram import Bot
+from qbittorrentapi.exceptions import APIError
 from aiogram.utils.i18n import gettext as _
 
 from logging import getLogger
@@ -28,7 +29,13 @@ def user_filters(users: list[User], category: str):
 async def torrent_finished(bot: Bot, redis: RedisWrapper, settings: Settings, i18n_middleware: CustomI18nMiddleware):
     repository_class = ClientRepo.get_client_manager(settings.client.type)
 
-    for torrent in await repository_class(settings).get_torrents(status_filter="completed"):
+    try:
+        completed = await repository_class(settings).get_torrents(status_filter="completed")
+    except APIError as exc:
+        logger.warning("Completion check skipped: %s", type(exc).__name__)
+        return
+
+    for torrent in completed:
         # Respect existing installations' completion markers.
         if await redis.exists(torrent.hash):
             continue

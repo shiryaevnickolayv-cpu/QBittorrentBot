@@ -11,7 +11,7 @@ from src.utils import escape_html
 
 from src.bot.filters import HasRole
 from src.bot.filters.callbacks import AddCategory, SelectCategory, CategoryMenu, Menu, RemoveCategory, ModifyCategory, CategoryAction, AddMagnet, AddTorrent, ChangeTorrentCategory
-from src.bot.handlers.common import list_categories, send_menu
+from src.bot.handlers.common import _edit_or_send, list_categories, send_menu
 
 
 def get_router():
@@ -51,20 +51,10 @@ def get_router():
             ]
         )
 
-        try:
-            await bot.edit_message_text(
-                chat_id=callback_query.from_user.id,
-                message_id=callback_query.message.message_id,
-                text=_("Send the category name"),
-                reply_markup=button
-            )
-
-        except Exception:
-            await bot.send_message(
-                callback_query.from_user.id,
-                _("Send the category name"),
-                reply_markup=button
-            )
+        await _edit_or_send(
+            bot, callback_query.from_user.id, callback_query.message.message_id,
+            _("Send the category name"), button,
+        )
 
 
     @router.callback_query(SelectCategory.filter(), HasRole(UserRolesEnum.Administrator))
@@ -132,20 +122,10 @@ def get_router():
         buttons.append([InlineKeyboardButton(text="None", callback_data=callback_type(category=None).pack())])
         buttons.append([InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())])
 
-        try:
-            await bot.edit_message_text(
-                chat_id=callback_query.from_user.id,
-                message_id=callback_query.message.message_id,
-                text=_("Choose a category:"),
-                reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons)
-            )
-
-        except Exception:
-            await bot.send_message(
-                callback_query.from_user.id,
-                _("Choose a category:"),
-                reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons)
-            )
+        await _edit_or_send(
+            bot, callback_query.from_user.id, callback_query.message.message_id,
+            _("Choose a category:"), InlineKeyboardMarkup(inline_keyboard=buttons),
+        )
 
     @router.callback_query(ChangeTorrentCategory.filter(), HasRole(UserRolesEnum.Manager))
     @router.callback_query(ChangeTorrentCategory.filter(), HasRole(UserRolesEnum.Administrator))

@@ -9,7 +9,10 @@ class AsyncQbittorrentClient:
     """
 
     def __init__(self, **connection_kwargs):
-        self._connection_kwargs = connection_kwargs
+        # Socket timeouts bound each connection and read, including library retries.
+        options = dict(connection_kwargs.get("REQUESTS_ARGS") or {})
+        options.setdefault("timeout", (3.05, 12))
+        self._connection_kwargs = {**connection_kwargs, "REQUESTS_ARGS": options}
         self._client: qbittorrentapi.Client | None = None
 
     async def __aenter__(self) -> "AsyncQbittorrentClient":

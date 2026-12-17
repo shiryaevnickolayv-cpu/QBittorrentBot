@@ -254,15 +254,12 @@ def get_router():
 
     @router.callback_query(CheckConnection.filter(), HasRole(UserRolesEnum.Administrator))
     async def check_connection_callback(callback_query: CallbackQuery, callback_data: CheckConnection, bot: Bot, settings: Settings) -> None:
-        try:
-            repository_class = ClientRepo.get_client_manager(settings.client.type)
-            version = await repository_class(settings).check_connection()
-            await callback_query.answer(
-                _("✅ The connection works. QBittorrent version: {version}").format(version=version),
-                show_alert=True,
-            )
-        except Exception:
-            await callback_query.answer(_("❌ Unable to establish connection with QBittorrent"), show_alert=True)
+        repository_class = ClientRepo.get_client_manager(settings.client.type)
+        version = await repository_class(settings).check_connection()
+        await callback_query.answer(
+            _("✅ The connection works. QBittorrent version: {version}").format(version=version),
+            show_alert=True,
+        )
 
     @router.callback_query(ReloadSettingsMenu.filter(), HasRole(UserRolesEnum.Administrator))
     async def reload_settings_callback(callback_query: CallbackQuery, callback_data: ReloadSettingsMenu, bot: Bot, settings: Settings) -> None:

@@ -8,30 +8,14 @@ from qbittorrentapi.torrents import TorrentInfoList, TorrentDictionary
 class QBittorrentMapper(Mapper):
     @classmethod
     def map(cls, torrents: Union[TorrentDictionary, TorrentInfoList]) -> Union[Torrent, List[Torrent]]:
-        if isinstance(torrents, TorrentInfoList):
-            return [
-                Torrent(
-                    torrent.info.hash,
-                    torrent.name,
-                    torrent.progress,
-                    torrent.dlspeed,
-                    torrent.upspeed,
-                    torrent.state,
-                    torrent.size,
-                    torrent.eta,
-                    torrent.category
-                )
-                for torrent in torrents
-            ]
+        if isinstance(torrents, (TorrentInfoList, list)):
+            return [cls._one(item) for item in torrents]
+        return cls._one(torrents)
 
+    @staticmethod
+    def _one(item: TorrentDictionary) -> Torrent:
+        # item.info performs a new Web API request. All fields are already present.
         return Torrent(
-            torrents.info.hash,
-            torrents.name,
-            torrents.progress,
-            torrents.dlspeed,
-            torrents.upspeed,
-            torrents.state,
-            torrents.size,
-            torrents.eta,
-            torrents.category
+            item.hash, item.name, item.progress, item.dlspeed, item.upspeed,
+            item.state, item.size, item.eta, item.category,
         )

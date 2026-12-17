@@ -4,6 +4,7 @@ from pathlib import Path
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import SimpleEventIsolation
 from src.bot.filters import IsAuthorizedUser
+from src.bot.middlewares.client_errors import ClientErrors
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -56,6 +57,9 @@ async def main(base_path: Path) -> None:
     dp.callback_query.middleware(UserMiddleware(settings))
     dp.message.middleware(CustomI18nMiddleware(i18n))
     dp.callback_query.middleware(CustomI18nMiddleware(i18n))
+
+    dp.message.middleware(ClientErrors())
+    dp.callback_query.middleware(ClientErrors())
 
     # register routers
     dp.include_router(get_on_message_router())

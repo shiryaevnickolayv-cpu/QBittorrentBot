@@ -55,7 +55,7 @@ class QbittorrentManager(ClientManager):
             return _added_ok(result)
 
         except qbittorrentapi.exceptions.UnsupportedMediaType415Error:
-            pass
+            return False
 
     async def resume_all(self) -> None:
         logger.debug("Resuming all torrents")
@@ -101,7 +101,7 @@ class QbittorrentManager(ClientManager):
 
     async def get_categories(self):
         async with self._client() as qbt:
-            return await qbt.call(lambda: qbt.client.torrent_categories.categories)
+            return await qbt.call(qbt.client.torrents_categories)
 
     async def set_torrents_category(self, category: str, torrent_hashes: str | List[str]):
         async with self._client() as qbt:
@@ -117,6 +117,8 @@ class QbittorrentManager(ClientManager):
                     await qbt.call(qbt.client.torrents_info, status_filter=status_filter, torrent_hashes=torrent_hash)
                 ), None
             )
+            if torrent is None:
+                raise qbittorrentapi.exceptions.NotFound404Error("Torrent not found")
             return mapper.map(torrent)
 
     async def rename_torrent(self, torrent_hash: str, new_name: str) -> None:
@@ -146,12 +148,12 @@ class QbittorrentManager(ClientManager):
             )
 
     async def get_torrents(self, torrent_hash: str = None, status_filter: str = None) -> List[Torrent]:
-        if torrent_hash is None:
-            logger.debug("Getting torrents infos")
-            async with self._client() as qbt:
-                mapper = MapperRepo.get_mapper(self.settings.client.type)
-                torrents = await qbt.call(qbt.client.torrents_info, status_filter=status_filter)
-                return mapper.map(torrents)
+        async with self._client() as qbt:
+            mapper = MapperRepo.get_mapper(self.settings.client.type)
+            torrents = await qbt.call(
+                qbt.client.torrents_info, status_filter=status_filter, torrent_hashes=torrent_hash
+            )
+            return mapper.map(torrents)
 
     async def edit_category(self, name: str, save_path: str) -> None:
         logger.debug(f"Editing category {name}, new save path: {save_path}")
@@ -178,6 +180,8 @@ class QbittorrentManager(ClientManager):
         async with self._client() as qbt:
             torrent_bytes = await qbt.call(qbt.client.torrents_export, torrent_hash=torrent_hash)
             torrent_name = await qbt.call(qbt.client.torrents_info, torrent_hashes=torrent_hash)
+            if not torrent_name:
+                raise qbittorrentapi.exceptions.NotFound404Error("Torrent not found")
             torrent_name = torrent_name[0].name
 
             file_to_return = BytesIO(torrent_bytes)

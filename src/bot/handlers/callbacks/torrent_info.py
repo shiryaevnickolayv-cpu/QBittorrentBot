@@ -13,7 +13,7 @@ from src.bot.filters.callbacks import TorrentInfo, Export, Pause, Resume, Delete
 from src.bot.filters.callbacks import RenameMenu, RenameTorrent, RenameFiles, RenamePath
 from src.bot.filters import HasRole
 from src.settings.enums import UserRolesEnum
-from src.bot.handlers.common import list_categories
+from src.bot.handlers.common import _edit_or_send, list_categories
 
 STATE_LABELS = {
     "downloading": "Downloading",
@@ -93,10 +93,7 @@ async def show_torrent_info(bot: Bot, chat_id: int, message_id: int, settings: S
     elif not viewer or viewer.role != UserRolesEnum.Administrator:
         buttons = [[buttons[0][0]], buttons[-1]]
     markup = InlineKeyboardMarkup(inline_keyboard=buttons)
-    try:
-        await bot.edit_message_text(chat_id=chat_id, message_id=message_id, text=text_to_send, reply_markup=markup)
-    except Exception:
-        await bot.send_message(chat_id=chat_id, text=text_to_send, reply_markup=markup)
+    await _edit_or_send(bot, chat_id, message_id, text_to_send, markup)
 
 
 def get_router():

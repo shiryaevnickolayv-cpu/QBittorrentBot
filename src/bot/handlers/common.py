@@ -268,18 +268,4 @@ async def list_categories(
         buttons.append([InlineKeyboardButton(text=i, callback_data=f"{callback}:{i}")])
 
     buttons.append([InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())])
-
-    try:
-        await bot.edit_message_text(
-            chat_id=chat_id,
-            message_id=message_id,
-            text=_("Choose a category:"),
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons)
-        )
-
-    except Exception:
-        await bot.send_message(
-            chat_id,
-            _("Choose a category:"),
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons)
-        )
+    await _edit_or_send(bot, chat_id, message_id, _("Choose a category:"), InlineKeyboardMarkup(inline_keyboard=buttons))
