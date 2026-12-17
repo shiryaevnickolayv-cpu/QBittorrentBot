@@ -190,7 +190,7 @@ def get_router():
             return
 
         paths = top_level_paths(await manager.get_torrent_files(callback_data.torrent_hash))
-        if callback_data.path_index >= len(paths):
+        if not 0 <= callback_data.path_index < len(paths):
             await callback_query.answer(_("The selected path no longer exists"), show_alert=True)
             return
         old_path = paths[callback_data.path_index][0]
@@ -209,7 +209,8 @@ def get_router():
 
     @router.callback_query(EditTorrentCategory.filter(), HasRole(UserRolesEnum.Manager))
     @router.callback_query(EditTorrentCategory.filter(), HasRole(UserRolesEnum.Administrator))
-    async def edit_torrent_cateogry(callback_query: CallbackQuery, callback_data: EditTorrentCategory, settings: Settings, bot: Bot):
-        await list_categories(bot, callback_query.from_user.id, callback_query.message.message_id, settings, f"torrent_cat:{callback_data.torrent_hash}")
+    async def edit_torrent_category(callback_query: CallbackQuery, callback_data: EditTorrentCategory, settings: Settings, bot: Bot, state: FSMContext):
+        await list_categories(bot, callback_query.from_user.id, callback_query.message.message_id, settings, state, "assign", callback_data.torrent_hash)
+        await callback_query.answer()
 
     return router

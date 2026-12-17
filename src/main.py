@@ -26,11 +26,15 @@ from src.bot.middlewares import UserMiddleware, CustomI18nMiddleware
 from src.tasks import monitor_server, torrent_finished, watch_config
 from src.redis_helper.wrapper import RedisWrapper
 from src.settings import Settings
+from src.preflight import load_runtime
 from src.logger import configure_logger
 
 
 async def main(base_path: Path) -> None:
-    settings = Settings.load_settings()
+    config = base_path / "data/config.yml"
+    if not config.exists():
+        Settings.load_settings()  # Retain legacy JSON import and first-run template creation.
+    settings = load_runtime()
 
     # Initialize Bot instance with default bot properties which will be passed to all API calls
     session = None

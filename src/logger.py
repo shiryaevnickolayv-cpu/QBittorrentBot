@@ -25,12 +25,12 @@ def configure_logger(base_path):
         "handlers": {
             "console": {
                 "class": "logging.StreamHandler",
-                "level": "DEBUG",
+                "level": "INFO",
                 "formatter": "default",
             },
             "file": {
                 "class": "logging.handlers.TimedRotatingFileHandler",
-                "level": "DEBUG",
+                "level": "INFO",
                 "formatter": "detailed",
                 "filename": base_path / 'data/logs/QbittorrentBot.log',
                 "when": "midnight",
@@ -47,7 +47,7 @@ def configure_logger(base_path):
             },
         },
         "root": {
-            "level": "DEBUG",
+            "level": "INFO",
             "handlers": ["console", "file"],
         },
     }

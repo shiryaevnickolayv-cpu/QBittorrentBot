@@ -60,9 +60,9 @@ async def prepare(message, state, settings, category, *, path=None):
     draft["categories"] = sorted(await client.call("torrents_categories") or {})
     draft["server"] = prefix(settings)
     apply_rules(settings, draft)
-    await begin(state, Intake.active, **draft)
     text, markup = render(draft)
-    await message.answer(text, reply_markup=markup)
+    sent = await message.answer(text, reply_markup=markup)
+    await begin(state, Intake.active, message_id=sent.message_id, **draft)
 
 
 def render(d):
@@ -123,8 +123,12 @@ def get_router():
         d = await state.get_data()
         if (not user or user.role not in {Role.Manager, Role.Administrator}
                 or await state.get_state() != Intake.active.state or d.get("token") != token
-                or time() > d.get("expires", 0)):
+                or d.get("message_id") != q.message.message_id):
             await q.answer(tr("Открой новый предпросмотр", "Start a new preview"), show_alert=True)
+            return
+        if time() > d.get("expires", 0):
+            await state.clear()
+            await q.answer(tr("Время истекло. Отправь исходник заново.", "Expired. Send the source again."), show_alert=True)
             return
         client = session(settings)
         uid, mid = q.from_user.id, q.message.message_id
@@ -166,7 +170,7 @@ def get_router():
             await state.clear()
             result = await client.call("torrents_add", **add_options(d))
             if not _added_ok(result):
-                await q.answer(tr("Не удалось добавить", "Add failed"), show_alert=True)
+                await q.answer(tr("Не удалось добавить. Отправь исходник заново.", "Add failed. Send the source again."), show_alert=True)
                 return
             await q.answer(tr("Добавлено", "Added"))
             await send_menu(bot, state, settings, uid, mid)

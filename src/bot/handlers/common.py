@@ -1,4 +1,5 @@
 from typing import Optional
+from secrets import token_hex
 from dataclasses import asdict
 from html import escape
 from aiogram.utils.i18n import get_i18n
@@ -19,7 +20,7 @@ from src.settings import Settings
 from src.client_manager.client_repo import ClientRepo
 from src.utils import convert_size, convert_speed, get_user_from_config, paginate, status_icon, truncate_name
 from src.settings.enums import UserRolesEnum
-from src.bot.filters.callbacks import CategoryAction, ListMenu, ListPage, ListSelect, TorrentInfo, SettingsMenu, Menu
+from src.bot.filters.callbacks import AddTorrent, AddMagnet, ListMenu, ListPage, ListSelect, TorrentInfo, SettingsMenu, Menu
 
 logger = logging.getLogger(__name__)
 
@@ -48,8 +49,8 @@ async def send_menu(bot: Bot, state: FSMContext, settings: Settings, chat_id: in
     if current and current.select("errors"):
         buttons.append([button(tr("⚠️ Показать ошибки", "⚠️ Show errors"), ListPage(status="errors", page=1))])
     if user and user.role in {UserRolesEnum.Manager, UserRolesEnum.Administrator}:
-        buttons.append([button("➕ Magnet", CategoryAction(action="add_magnet")),
-                        button("➕ .torrent", CategoryAction(action="add_torrent"))])
+        buttons.append([button("➕ Magnet", AddMagnet(category=None)),
+                        button("➕ .torrent", AddTorrent(category=None))])
         tools = [button(tr("🛠 Управление", "🛠 Manage"), "browse:manage")]
         if user.role == UserRolesEnum.Administrator:
             tools.append(button(_("⚙️ Settings"), SettingsMenu()))
@@ -252,32 +253,28 @@ async def list_active_torrents(
     await _edit_or_send(bot, chat_id, message_id, header, InlineKeyboardMarkup(inline_keyboard=buttons))
 
 
-async def list_categories(
-    bot: Bot,
-    chat_id: int,
-    message_id: int,
-    settings: Settings,
-    callback: str
-):
-    buttons = []
+async def list_categories(bot, chat_id, message_id, settings, state, action, torrent_hash=None):
+    manager = ClientRepo.get_client_manager(settings.client.type)(settings)
+    names = sorted(await manager.get_categories() or {})
+    if action == "assign":
+        names.insert(0, "")
+    await state.clear()
+    data = dict(names=names, operation=action, torrent_hash=torrent_hash,
+                token=token_hex(8), message_id=message_id)
+    await state.set_data({"picker": data})
+    await category_page(bot, chat_id, data, 1)
 
-    repository_class_class = ClientRepo.get_client_manager(settings.client.type)
-    categories = await repository_class_class(settings).get_categories()
 
-    if not categories:
-        buttons.append([InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())])
-
-        await bot.edit_message_text(
-            chat_id=chat_id,
-            message_id=message_id,
-            text=_("There are no categories"),
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons)
-        )
-
-        return
-
-    for i in categories:
-        buttons.append([InlineKeyboardButton(text=i, callback_data=f"{callback}:{i}")])
-
-    buttons.append([InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())])
-    await _edit_or_send(bot, chat_id, message_id, _("Choose a category:"), InlineKeyboardMarkup(inline_keyboard=buttons))
+async def category_page(bot, chat_id, data, page):
+    # Telegram limits callback_data to 64 bytes. Names stay in the user's FSM.
+    names, page, total = paginate(data["names"], page, 8)
+    token = data["token"]
+    rows = [[button(name or tr("Без категории", "Uncategorized"), f"pick:{token}:use:{index}")]
+            for index, name in enumerate(names, (page - 1) * 8)]
+    if total > 1:
+        rows.append([button("‹", f"pick:{token}:page:{max(1, page-1)}"),
+                     button(f"{page}/{total}", f"pick:{token}:page:{page}"),
+                     button("›", f"pick:{token}:page:{min(total, page+1)}")])
+    rows.append([button(_("🏠 Menu"), Menu())])
+    title = _("Choose a category:") if names else _("There are no categories")
+    await _edit_or_send(bot, chat_id, data["message_id"], title, InlineKeyboardMarkup(inline_keyboard=rows))

@@ -1,197 +1,71 @@
-![GitHub License](https://img.shields.io/github/license/ch3p4ll3/QBittorrentBot)
-[![Codacy Badge](https://api.codacy.com/project/badge/Grade/259099080ca24e029a910e3249d32041)](https://app.codacy.com/gh/ch3p4ll3/QBittorrentBot?utm_source=github.com&utm_medium=referral&utm_content=ch3p4ll3/QBittorrentBot&utm_campaign=Badge_Grade)
-![GitHub Workflow Status (with event)](https://img.shields.io/github/actions/workflow/status/ch3p4ll3/QBittorrentBot/docker-image.yml)
-![Docker Pulls](https://img.shields.io/docker/pulls/ch3p4ll3/qbittorrent-bot)
+# QBittorrentBot 4.4.0rc1
 
-<!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
-[![All Contributors](https://img.shields.io/badge/all_contributors-5-orange.svg?style=flat-square)](#contributors-)
-<!-- ALL-CONTRIBUTORS-BADGE:END -->
+Telegram-бот для управления qBittorrent в личном чате. Это кандидат в релиз русскоязычного форка [ch3p4ll3/QBittorrentBot](https://github.com/ch3p4ll3/QBittorrentBot). Доступны поиск, сортировка, предпросмотр Magnet и .torrent, выбор файлов, очередь, мониторинг и несколько серверов.
 
-> [!NOTE]
-> **This project is no longer actively maintained.**
-> I've moved to the *arr stack for my media workflow and no longer use this bot day to day, so new features and bug fixes from me will be rare.
-> Pull requests are still very welcome, and I'll update dependencies from time to time to keep things working.
+**Статус** — до запуска на основном сервере проверь сборку и сценарии на отдельном экземпляре. Этот репозиторий не обновляет образ исходного проекта.
 
-# QBittorrentBot
+## Запуск через Docker Compose
 
-QBittorrentBot is a Telegram bot that allows you to control your **qBittorrent** client directly through Telegram. With this bot, you can manage your torrent downloads, add magnet links, and much more—all from within your chat.
+Нужны Docker с Compose v2, токен от [BotFather](https://t.me/BotFather), числовой Telegram ID и доступный из контейнера qBittorrent с Web UI. Для предпросмотра используй qBittorrent 5.2+ с Web API 2.11.9 или новее. Целевая версия клиента — 5.3.0.
 
-You can add multiple magnet links by simply placing one per line:
+1. Получи код этой ветки.
 
-```
-magnet:?xt=...
-magnet:?xt=...
-```
-
-The bot allows you to:
-
-* **List active torrents**
-* **Pause/resume torrents**
-* **Delete torrents**
-* **Add, remove, and modify categories**
-
-# Table of Contents
-
-- [QBittorrentBot](#qbittorrentbot)
-- [Table of Contents](#table-of-contents)
-  - [Warning!](#warning)
-  - [Configuration](#configuration)
-    - [Retrieve Telegram API ID and API HASH](#retrieve-telegram-api-id-and-api-hash)
-    - [YAML Configuration](#yaml-configuration)
-    - [Important:](#important)
-  - [Running](#running)
-    - [Build Docker](#build-docker)
-    - [Running Without Docker](#running-without-docker)
-  - [Contributing Translations on Transifex](#contributing-translations-on-transifex)
-  - [How to Enable the qBittorrent Web UI](#how-to-enable-the-qbittorrent-web-ui)
-  - [Contributors ✨](#contributors-)
-  - [Star History](#star-history)
-
-## Warning!
-
-Since version **V2**, the configuration format has changed. Please ensure your configuration file is updated correctly before starting the bot.
-
-## Configuration
-
-### Retrieve Telegram API ID and API HASH
-
-As part of the transition to **Aiogram**, you no longer need the **API_ID** and **API_HASH**. You only need your **bot_token** to authenticate with the Telegram API.
-
-### YAML Configuration
-
-QBittorrentBot now uses a **YAML** configuration file, replacing the old **JSON** format. The new configuration format includes settings for the qBittorrent client, Telegram bot, Redis (optional), and user roles.
-
-Here’s an example configuration (`config.yml`):
-
-```yaml
-client:
-  type: qbittorrent
-  host: http://localhost:8080/
-  user: admin
-  password: adminadmin
-
-redis:
-  url: redis://localhost:6379/0
-
-telegram:
-  bot_token: PUT_YOUR_TELEGRAM_BOT_TOKEN_HERE
-  proxy: null
-
-users:
-  - user_id: 123456789
-    role: administrator
-    notify: true
-    notification_filter: null
-    locale: en
-
-  - user_id: 987654321
-    role: manager
-    notify: true
-    notification_filter:
-      - Movies
-      - TV
-    locale: es
-
-  - user_id: 192837465
-    role: reader
-    notify: false
-    notification_filter: null
-    locale: it
-```
-
-* **`client`**: Configuration for the **qBittorrent** client (host, username, password).
-* **`telegram`**: Telegram bot settings (bot token, proxy settings if applicable).
-* **`redis`**: Optional, for Redis configuration (useful for persistence and session management).
-* **`users`**: List of users, each with settings for notifications, locale, and role.
-
-### Important:
-
-* If **`notify`** is set to `true`, the user will receive notifications when a torrent finishes downloading.
-
-## Running
-
-### Build Docker
-
-To run **QBittorrentBot** with Docker, follow these steps:
-
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/ch3p4ll3/QBittorrentBot.git
-   ```
-
-2. Move into the project directory:
-
-   ```bash
-   cd QBittorrentBot
-   ```
-
-3. Create your **`config.yml`** file.
-
-4. In the project folder, navigate to the `docker/` directory, where the `docker-compose.yml` example file is located.
-
-   ```bash
-   docker compose up -d
-   ```
-
-The `docker-compose.yml` file should already be pre-configured for you. It will automatically build the image and start the container.
-
-This method will also mount the `/app/config/` volume, ensuring that the bot uses your configuration settings.
-
-### Running Without Docker
-If you prefer to run the bot natively, follow these steps. This project uses **uv** for high-performance dependency management.
-
-### 1. Clone the repository
-```bash
-git clone https://github.com/ch3p4ll3/QBittorrentBot.git
+```sh
+git clone --branch v4-release --single-branch https://github.com/shiryaevnickolayv-cpu/QBittorrentBot.git
 cd QBittorrentBot
 ```
 
-### 2. Install uv
-If you don't have `uv` installed yet, follow the [official installation guide](https://docs.astral.sh/uv/getting-started/installation/).
+2. Создай каталог `data` и скопируй туда [config.example.yml](config.example.yml) под именем `config.yml`. При обновлении сохрани копию имеющегося конфига и данных Redis. Не затирай их примером.
+3. В локальной копии укажи токен, собственный ID, адрес, логин и пароль Web UI. Роль `administrator` позволяет удалять данные. Не оставляй демонстрационный ID. Внутри контейнера `localhost` указывает на сам контейнер. Используй доступный сетевой адрес qBittorrent. Не открывай Web UI в интернет ради бота.
+4. На Linux дай UID 10001 доступ на чтение к файлу настроек. Секреты не включаются в образ. Контейнер монтирует конфигурацию только для чтения. После замены файла пересоздай контейнер бота.
+5. Для первой проверки используй отдельные токен и клиент. Не запускай параллельно два polling-процесса с одинаковым токеном.
 
-### 3. Setup Configuration
-Create your `config.yml` file based on the provided template.
-
-### 4. Start the Bot
-You don't need to manually install requirements into a global environment. Simply run:
-
-```bash
-uv run python -m src.main
+```sh
+docker compose config --quiet
+docker compose build bot
+docker compose run --rm --no-deps bot python -m src.preflight
+docker compose up -d
+docker compose logs --tail=80 bot
 ```
 
-> **Note:** `uv` will automatically create a virtual environment, install the necessary dependencies from your `pyproject.toml` or `requirements.txt`, and execute the bot as a module.
+Команда preflight проверяет локальную конфигурацию без запросов к Telegram и qBittorrent. Redis из Compose хранит данные в именованном томе. Его порт на хосте не публикуется. При недоступности Redis бот переходит на временную память. Для остановки без удаления тома используй `docker compose down`.
 
-### Why the change?
-Using `python -m src.main` instead of `python3 main.py` ensures that the Python interpreter correctly recognizes the `src` folder as a package, preventing common `ImportError` issues with relative paths.
+## Команды
 
-## Contributing Translations on Transifex
+| Команда | Действие |
+| --- | --- |
+| /start, /menu | Главный экран и обновление меню |
+| /server | Скорости, число торрентов и свободное место на сервере |
+| /servers | Выбор доступного сервера |
+| /traffic | История трафика и настройка оповещений |
+| /stats | Ресурсы среды, в которой работает бот |
+| /cancel | Сброс текущего диалога |
 
-**QBittorrentBot** is an open-source project that thrives with contributions from the community. If you’re multilingual and want to help make **QBittorrentBot** accessible to more users, you can contribute translations via Transifex.
+Отправь одну Magnet-ссылку или файл .torrent. Выбор файлов и категории доступен до подтверждения. Для получения метаданных Magnet сервер может связаться с пирами. При первом запуске с чистым Redis включённые уведомления о завершении могут прийти и для старых раздач. В примере они отключены. Для включения задай `notify: true`.
 
-Here’s how you can help:
+| Роль | Возможности |
+| --- | --- |
+| reader | Списки, поиск, карточки, статистика, экспорт .torrent |
+| manager | Дополнительно добавление, запуск, остановка, очередь, переименование и выбор категории |
+| administrator | Дополнительно удаление раздач и файлов, управление категориями и настройками клиента |
 
-1. Visit the [QBittorrentBot Transifex Project](https://app.transifex.com/ch3p4ll3/qbittorrent-bot/).
-2. Sign up or log in to your Transifex account.
-3. Navigate to the "Languages" tab and select the language you’d like to contribute to.
-4. Find the string you want to translate and submit your translation.
-5. If your language isn’t listed, you can request its addition.
-6. Once your translations are reviewed and approved, they will be included in the project.
+[Несколько серверов, правила и оповещения](docs/v4-ru.md) · [Изменения и проверка перед обновлением](CHANGELOG.md)
 
-Thank you for contributing!
+## Запуск без Docker
 
-## How to Enable the qBittorrent Web UI
+Нужны Python 3.13 и uv. Для внешнего Redis укажи свой адрес вместо имени сервиса из Compose. Для теста без Redis задай `redis: {url: null}`.
 
-To allow the bot to interact with your **qBittorrent** client, you need to enable the **Web UI**. Here’s how to do it:
+```sh
+uv sync --locked --python 3.13
+uv run --locked pybabel compile -d src/locales -D messages
+uv run --locked python -m pytest -q
+uv run --locked python -m src.preflight
+uv run --locked python -m src.main
+```
 
-1. Open **qBittorrent** and go to the menu bar.
-2. Navigate to **Tools > Options**.
-3. In the new window, select the **Web UI** tab.
-4. Enable **Enable the Web User Interface (Remote control)**.
-5. Choose a port (default is **8080**).
-6. Set a **username** and **password** (default: **admin** / **adminadmin**).
+## Сборка
 
-Click **OK** to save the settings.
+Workflow Verify release проверяет тесты, сборку и импорт приложения без сети. При ручном запуске он сохраняет архив образа Linux amd64 на семь дней. Публикация в Docker Hub отключена.
 
 ## Contributors ✨
 
@@ -218,7 +92,3 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
 This project follows the [all-contributors](https://github.com/all-contributors/all-contributors) specification. Contributions of any kind welcome!
-
-## Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=ch3p4ll3/QBittorrentBot&type=Date)](https://star-history.com/#ch3p4ll3/QBittorrentBot&Date)

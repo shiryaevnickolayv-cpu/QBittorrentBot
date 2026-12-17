@@ -1,0 +1,27 @@
+# Скопируй в data/config.yml. Укажи реальные данные только в локальной копии.
+client:
+  type: qbittorrent
+  host: "http://qbittorrent.example:8080"
+  user: "replace-me"
+  password: "replace-me"
+
+telegram:
+  bot_token: "REPLACE_WITH_BOTFATHER_TOKEN"
+  proxy: null
+
+users:
+  - user_id: 123456789
+    role: administrator
+    locale: ru
+    notify: false
+    notification_filter: []
+
+redis:
+  url: "redis://redis:6379/0"
+
+free_gib: 100
+stalled_minutes: 30
+digest_hour: 21
+utc_offset: 3
+servers: {}
+rules: []

@@ -3,6 +3,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardBut
 from aiogram.utils.i18n import gettext as _
 
 from src.settings import Settings
+from src.preflight import load_runtime
 from src.settings.enums import UserRolesEnum
 from aiogram.fsm.context import FSMContext
 from src.bot.dialog import Dialog, begin
@@ -263,7 +264,11 @@ def get_router():
 
     @router.callback_query(ReloadSettingsMenu.filter(), HasRole(UserRolesEnum.Administrator))
     async def reload_settings_callback(callback_query: CallbackQuery, callback_data: ReloadSettingsMenu, bot: Bot, fleet) -> None:
-        new_settings = Settings.load_settings()
+        try:
+            new_settings = load_runtime()
+        except (OSError, ValueError):
+            await callback_query.answer(_("Invalid value: {error}").format(error="config.yml"), show_alert=True)
+            return
         fleet.root.update_from(new_settings)
         await callback_query.answer(_("✅ Settings Reloaded"), show_alert=True)
 

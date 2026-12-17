@@ -102,7 +102,7 @@ async def screen(settings, redis, user):
     rows = []
     if user.notify:
         for name, labels in LABELS.items():
-            suffix = {"disk": f" < {settings.free_gib} GiB", "idle": f" · {settings.stalled_minutes} min",
+            suffix = {"disk": f" < {settings.free_gib} " + tr("ГиБ", "GiB"), "idle": f" · {settings.stalled_minutes} " + tr("мин", "min"),
                       "daily": f" · {settings.digest_hour:02}:00 UTC{settings.utc_offset:+}"}.get(name, "")
             rows.append([button(("✅ " if prefs.get(name) else "⬜ ") + tr(*labels) + suffix, "alerts:" + name)])
     else:

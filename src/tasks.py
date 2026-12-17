@@ -11,6 +11,7 @@ from src.utils import escape_html
 from src.redis_helper.wrapper import RedisWrapper
 from src.client_manager.client_repo import ClientRepo
 from src.settings import Settings
+from src.preflight import validate
 from src.settings.enums import UserRolesEnum
 from src.client_manager.live import listing, snapshot, stream
 from src.settings.user import User
@@ -93,8 +94,8 @@ async def monitor_server(bot: Bot, settings: Settings):
 async def watch_config(path: Path, settings: Settings):
     async for _ in awatch(path):
         try:
-            new_settings = Settings.load_settings()
+            new_settings = validate(path)
             settings.update_from(new_settings)
             logger.debug("Settings reloaded successfully")
-        except Exception as e:
-            logger.exception(e)
+        except Exception as exc:
+            logger.error("Config reload rejected: %s", type(exc).__name__)

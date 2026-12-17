@@ -1,3 +1,4 @@
+from html import escape
 from aiogram import Bot, Router
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, CallbackQuery
 from aiogram.utils.i18n import gettext as _
@@ -22,6 +23,8 @@ def get_router():
             await list_active_torrents(bot, callback_query.from_user.id, callback_query.message.message_id, settings, "delete_one")
 
         else:
+            manager = ClientRepo.get_client_manager(settings.client.type)(settings)
+            item = await manager.get_torrent(callback_data.torrent_hash)
             buttons = [
                 [
                     InlineKeyboardButton(text=_("🗑 Delete torrent"), callback_data=DeleteOneNoData(torrent_hash=callback_data.torrent_hash).pack())
@@ -37,7 +40,7 @@ def get_router():
             await bot.edit_message_text(
                 chat_id=callback_query.from_user.id,
                 message_id=callback_query.message.message_id,
-                text=_("What to do with the torrent?"),
+                text=f"<b>{escape(item.name[:600])}</b>\n\n" + _("What to do with the torrent?"),
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons)
             )
 

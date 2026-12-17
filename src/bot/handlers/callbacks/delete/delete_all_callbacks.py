@@ -8,7 +8,7 @@ from aiogram.utils.i18n import gettext as _
 from src.bot.filters.callbacks import DeleteMenu, Menu, DeleteOne, DeleteAll, DeleteAllData, DeleteAllNoData
 from src.bot.filters import HasRole
 from src.client_manager.client_repo import ClientRepo
-from src.bot.handlers.common import send_menu
+from src.bot.handlers.common import send_menu, tr
 
 from src.settings import Settings
 from src.settings.enums import UserRolesEnum
@@ -65,7 +65,7 @@ def get_router():
         await bot.edit_message_text(
             chat_id=callback_query.from_user.id,
             message_id=callback_query.message.message_id,
-            text=_("Delete all torrents?") + f" ({len(hashes)}) · 60 s",
+            text=_("Delete all torrents?") + f" ({len(hashes)}) · " + tr("60 с", "60 s"),
             reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons)
         )
 

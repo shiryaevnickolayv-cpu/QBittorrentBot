@@ -1,4 +1,4 @@
-from aiogram import Bot, Router
+from aiogram import Bot, Router, F
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.utils.i18n import gettext as _
 
@@ -7,11 +7,11 @@ from src.settings import Settings
 from src.settings.enums import UserRolesEnum
 from aiogram.fsm.context import FSMContext
 from src.bot.dialog import Dialog, begin
-from src.utils import escape_html
+from html import escape
 
 from src.bot.filters import HasRole
-from src.bot.filters.callbacks import AddCategory, SelectCategory, CategoryMenu, Menu, RemoveCategory, ModifyCategory, CategoryAction, AddMagnet, AddTorrent, ChangeTorrentCategory
-from src.bot.handlers.common import _edit_or_send, list_categories, send_menu
+from src.bot.filters.callbacks import AddCategory, SelectCategory, CategoryMenu, Menu
+from src.bot.handlers.common import _edit_or_send, list_categories, category_page, send_menu, tr
 
 
 def get_router():
@@ -58,86 +58,55 @@ def get_router():
 
 
     @router.callback_query(SelectCategory.filter(), HasRole(UserRolesEnum.Administrator))
-    async def on_list_categories(callback_query: CallbackQuery, callback_data: SelectCategory, bot: Bot, settings: Settings):
-        await list_categories(bot, callback_query.from_user.id, callback_query.message.message_id, settings, callback_data.action)
+    async def on_list_categories(callback_query, callback_data, bot, settings, state):
+        if callback_data.action in {"remove_category", "modify_category"}:
+            await list_categories(bot, callback_query.from_user.id, callback_query.message.message_id,
+                                  settings, state, callback_data.action)
+        await callback_query.answer()
 
-
-    @router.callback_query(RemoveCategory.filter(), HasRole(UserRolesEnum.Administrator))
-    async def remove_category_callback(callback_query: CallbackQuery, callback_data: RemoveCategory, bot: Bot, settings: Settings) -> None:
-        buttons = [
-            [
-                InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())
-            ]
-        ]
-
-        repository_class = ClientRepo.get_client_manager(settings.client.type)
-        await repository_class(settings).remove_category(callback_data.category)
-
-        await bot.edit_message_text(
-            chat_id=callback_query.from_user.id,
-            message_id=callback_query.message.message_id,
-            text=_("The category {category_name} has been removed"
-                .format(
-                    category_name=escape_html(callback_data.category)
-                )
-            ),
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons)
-        )
-
-
-    @router.callback_query(ModifyCategory.filter(), HasRole(UserRolesEnum.Administrator))
-    async def modify_category_callback(callback_query: CallbackQuery, callback_data: ModifyCategory, bot: Bot, state: FSMContext) -> None:
-        buttons = [
-            [
-                InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())
-            ]
-        ]
-
-        await begin(state, Dialog.category_dir_modify, category=callback_data.category)
-
-        await bot.edit_message_text(
-            chat_id=callback_query.from_user.id,
-            message_id=callback_query.message.message_id,
-            text=_("Send new path for category {category_name}"
-                .format(
-                    category_name=escape_html(callback_data.category)
-                )
-            ),
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons)
-        )
-
-
-    @router.callback_query(CategoryAction.filter(), HasRole(UserRolesEnum.Administrator))
-    @router.callback_query(CategoryAction.filter(), HasRole(UserRolesEnum.Manager))
-    async def category(callback_query: CallbackQuery, callback_data: CategoryAction, bot: Bot, settings: Settings) -> None:
-        buttons = []
-
-        repository_class = ClientRepo.get_client_manager(settings.client.type)
-        categories = await repository_class(settings).get_categories()
-        callback_type = AddMagnet if callback_data.action.startswith('add_magnet') else AddTorrent
-
-        for i in categories:
-            buttons.append([InlineKeyboardButton(text=i, callback_data=callback_type(category=i).pack())])
-
-        buttons.append([InlineKeyboardButton(text="None", callback_data=callback_type(category=None).pack())])
-        buttons.append([InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())])
-
-        await _edit_or_send(
-            bot, callback_query.from_user.id, callback_query.message.message_id,
-            _("Choose a category:"), InlineKeyboardMarkup(inline_keyboard=buttons),
-        )
-
-    @router.callback_query(ChangeTorrentCategory.filter(), HasRole(UserRolesEnum.Manager))
-    @router.callback_query(ChangeTorrentCategory.filter(), HasRole(UserRolesEnum.Administrator))
-    async def edit_torrent_cateogry(callback_query: CallbackQuery, callback_data: ChangeTorrentCategory, settings: Settings, bot: Bot, state: FSMContext):
-        repository_class = ClientRepo.get_client_manager(settings.client.type)
-        await repository_class(settings).set_torrents_category(
-            category=callback_data.category, torrent_hashes=callback_data.torrent_hash
-        )
-        await callback_query.answer(
-            _("Torrent category changed to {category}").format(category=callback_data.category),
-            show_alert=True,
-        )
-        await send_menu(bot, state, settings, callback_query.from_user.id, callback_query.message.message_id)
+    @router.callback_query(F.data.startswith("pick:"), HasRole(UserRolesEnum.Administrator))
+    @router.callback_query(F.data.startswith("pick:"), HasRole(UserRolesEnum.Manager))
+    async def choose(callback_query, bot, settings, state, user):
+        q = callback_query
+        uid, mid = q.from_user.id, q.message.message_id
+        data = (await state.get_data()).get("picker", {})
+        parts = q.data.split(":")
+        op = data.get("operation")
+        if (len(parts) != 4 or parts[1] != data.get("token") or not parts[3].isdecimal()
+                or mid != data.get("message_id")
+                or (op != "assign" and user.role != UserRolesEnum.Administrator)):
+            await q.answer(tr("Открой список заново", "Reopen the list"), show_alert=True)
+            return
+        index = int(parts[3])
+        if parts[2] == "page":
+            await category_page(bot, uid, data, index)
+            await q.answer()
+            return
+        if parts[2] != "use" or index >= len(data["names"]):
+            await q.answer()
+            return
+        name = data["names"][index]
+        manager = ClientRepo.get_client_manager(settings.client.type)(settings)
+        if name and name not in (await manager.get_categories() or {}):
+            await q.answer(tr("Категория уже удалена", "Category no longer exists"), show_alert=True)
+            return
+        if op == "modify_category":
+            await begin(state, Dialog.category_dir_modify, category=name)
+            await q.answer()
+            await _edit_or_send(bot, uid, mid,
+                                _("Send new path for category {category_name}").format(category_name=escape(name)),
+                                InlineKeyboardMarkup(inline_keyboard=[[
+                                    InlineKeyboardButton(text=_("🏠 Menu"), callback_data=Menu().pack())]]))
+            return
+        if op == "assign":
+            await manager.set_torrents_category(category=name, torrent_hashes=data["torrent_hash"])
+            text = tr("Категория изменена", "Category updated")
+        elif op == "remove_category":
+            await manager.remove_category(name)
+            text = tr("Категория удалена", "Category removed")
+        else:
+            return
+        await q.answer(text)
+        await send_menu(bot, state, settings, uid, mid)
 
     return router

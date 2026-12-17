@@ -1,5 +1,6 @@
 import logging
 import tempfile
+from time import time
 from pathlib import Path
 
 from aiogram import F
@@ -65,11 +66,11 @@ def get_router():
         repository_class = ClientRepo.get_client_manager(settings.client.type)
 
         if action == Dialog.category_dir_modify.state:
-            await repository_class(settings).edit_category(name=name, save_path=message.text.replace("\\", ""))
+            await repository_class(settings).edit_category(name=name, save_path=message.text.strip())
             await send_menu(bot, state, settings, message.chat.id)
             return
 
-        await repository_class(settings).create_category(name=name, save_path=message.text.replace("\\", ""))
+        await repository_class(settings).create_category(name=name, save_path=message.text.strip())
         await send_menu(bot, state, settings, message.chat.id)
 
 
@@ -170,6 +171,9 @@ def get_router():
                                        status_filter=view.status, view=view, state=state)
             return
 
+        if action == Intake.active.state and time() >= (await state.get_data()).get("expires", 0):
+            await state.clear()
+            action = None
         if action == Intake.active.state:
             await message.reply(tr("Заверши предпросмотр или нажми /cancel.", "Finish preview or use /cancel."))
             return

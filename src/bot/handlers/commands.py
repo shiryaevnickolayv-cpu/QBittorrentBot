@@ -29,7 +29,7 @@ def get_router():
             [
                 InlineKeyboardButton(
                     text="Github",
-                    url="https://github.com/ch3p4ll3/QBittorrentBot/"
+                    url="https://github.com/shiryaevnickolayv-cpu/QBittorrentBot/"
                 )
             ]
         ]
@@ -68,31 +68,17 @@ def get_router():
         ]))
 
     @router.message(Command("stats"), IsAuthorizedUser())
-    async def stats_command(message: Message) -> None:
-        try:
-            cpu_temp = psutil.sensors_temperatures()['coretemp'][0].current
-        except KeyError:
-            cpu_temp = 0
-
-        disk_path = next((p for p in ("/pool", "/media", "/") if os.path.isdir(p)), "/")
-        disk = psutil.disk_usage(disk_path)
-
-        stats_text = _(
-            "<b>============SYSTEM============</b>\n<b>CPU Usage:</b> {cpu_usage}%\n" \
-            "<b>CPU Temp:</b> {cpu_temp}°C\n<b>Free Memory:</b> {free_memory} of {total_memory} ({memory_percent}%)\n" \
-            "<b>Disks usage:</b> {disk_used} of {disk_total} ({disk_percent}%)"
-            .format(
-                cpu_usage=psutil.cpu_percent(interval=None),
-                cpu_temp=cpu_temp,
-                free_memory=convert_size(psutil.virtual_memory().available),
-                total_memory=convert_size(psutil.virtual_memory().total),
-                memory_percent=psutil.virtual_memory().percent,
-                disk_used=convert_size(disk.used),
-                disk_total=convert_size(disk.total),
-                disk_percent=disk.percent
-            )
-        )
-
-        await message.reply(stats_text)
+    async def stats_command(message: Message, i18n) -> None:
+        ru = i18n.current_locale == "ru"
+        disk = psutil.disk_usage(os.path.abspath("data"))
+        ram = psutil.virtual_memory()
+        lines = [
+            "<b>Система бота</b>" if ru else "<b>Bot host</b>",
+            f"CPU · {psutil.cpu_percent(interval=None)}%",
+            f"RAM · {convert_size(ram.available)} / {convert_size(ram.total)}",
+            f"💾 {convert_size(disk.free)} / {convert_size(disk.total)}",
+            "Указано свободное место и общий объём." if ru else "Free / total capacity.",
+        ]
+        await message.reply("\n".join(lines))
 
     return router

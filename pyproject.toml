@@ -1,6 +1,6 @@
 [project]
 name = "QBittorrentBot"
-version = "3.1.4"
+version = "4.4.0rc1"
 description = "This bot can control qbittorrent easily from Telegram! You can add magnet or torrent files, have a list of active downloads, delete, pause and restart downloads."
 readme = "README.md"
 requires-python = ">=3.13"
@@ -12,7 +12,7 @@ dependencies = [
     "psutil>=7.2.1",
     "pydantic>=2.12.5",
     "pyyaml>=6.0.3",
-    "qbittorrent-api>=2025.11.1",
+    "qbittorrent-api>=2026.8.1",
     "redis>=7.1.0",
     "watchfiles>=1.1.1",
 ]

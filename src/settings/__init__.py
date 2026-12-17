@@ -35,6 +35,9 @@ class Settings(BaseModel):
     @model_validator(mode="after")
     def check_servers(self):
         import re
+        ids = [user.user_id for user in self.users]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Duplicate user ID")
         for key in self.servers:
             if key == "main" or not re.fullmatch(r"[a-zA-Z0-9_-]{1,24}", key):
                 raise ValueError("Invalid or reserved server ID")
@@ -88,7 +91,7 @@ class Settings(BaseModel):
                 with open(yml_path, "w", encoding="UTF-8") as yml_file:
                     yaml.dump(settings.model_dump(mode="json"), yml_file, indent=2)
 
-                json_path.unlink()  # delete old config.json
+                # Preserve the original config.json for rollback.
                 return settings
 
             # Otherwise create default config

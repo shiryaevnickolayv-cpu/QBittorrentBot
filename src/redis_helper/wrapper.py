@@ -28,7 +28,7 @@ class RedisWrapper:
             self._client = client
             logging.info("Connected to Redis")
         except Exception as e:
-            logging.warning(f"Redis unavailable ({e}), using in-memory storage")
+            logging.warning("Redis unavailable (%s), using in-memory storage", type(e).__name__)
             self._client = self._emulator
 
     def dialog_storage(self):
