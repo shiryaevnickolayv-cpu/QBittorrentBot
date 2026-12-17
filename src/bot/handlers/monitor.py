@@ -12,6 +12,7 @@ from src.bot.filters import IsAuthorizedUser
 from src.bot.filters.callbacks import Menu
 from src.bot.handlers.common import button, tr, _edit_or_send
 from src.client_manager.live import snapshot
+from src.fleet import prefix
 from src.telemetry import incidents, pending, sample, totals
 from src.utils import convert_size
 
@@ -83,7 +84,7 @@ async def collect(bot, redis, settings):
             lines.append(report(history, now.date(), ru))
         if lines:
             try:
-                await bot.send_message(user.user_id, "\n".join(lines))
+                await bot.send_message(user.user_id, prefix(settings) + "\n".join(lines))
             except Exception as exc:
                 log.warning("Monitor delivery failed: %s", type(exc).__name__)
                 continue
@@ -97,7 +98,7 @@ async def collect(bot, redis, settings):
 
 async def screen(settings, redis, user):
     prefs = await read(redis, key(settings, f"prefs:{user.user_id}"))
-    text = report(await read(redis, key(settings, "history")), clock(settings).date(), user.locale == "ru")
+    text = prefix(settings) + report(await read(redis, key(settings, "history")), clock(settings).date(), user.locale == "ru")
     rows = []
     if user.notify:
         for name, labels in LABELS.items():

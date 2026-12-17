@@ -11,6 +11,7 @@ from aiogram.types import InlineKeyboardMarkup
 from src.bot.dialog import begin
 from src.bot.handlers.common import button, tr, send_menu, _edit_or_send
 from src.client_manager.qbittorrent_manager.qbittorrent_manager import _added_ok
+from src.fleet import apply_rules, prefix
 from src.intake import add_options, preview, selection, valid_magnet
 from src.settings.enums import UserRolesEnum as Role
 from src.utils import convert_size, paginate
@@ -57,6 +58,8 @@ async def prepare(message, state, settings, category, *, path=None):
         else:
             draft["source"] = source
     draft["categories"] = sorted(await client.call("torrents_categories") or {})
+    draft["server"] = prefix(settings)
+    apply_rules(settings, draft)
     await begin(state, Intake.active, **draft)
     text, markup = render(draft)
     await message.answer(text, reply_markup=markup)
@@ -103,7 +106,7 @@ def render(d):
             if count:
                 rows.append([btn(tr("➕ Добавить", "➕ Add"), "confirm")])
     rows.append([btn(tr("Отмена", "Cancel"), "cancel")])
-    return text, InlineKeyboardMarkup(inline_keyboard=rows)
+    return d.get("server", "") + text, InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 QUEUE = {"up": "torrents_increase_priority", "down": "torrents_decrease_priority",
@@ -136,6 +139,7 @@ def get_router():
                 return
             d.update(preview(raw))
             d.pop("source")
+            apply_rules(settings, d)
         elif "source" in d:
             await q.answer()
             return

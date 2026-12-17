@@ -262,9 +262,9 @@ def get_router():
         )
 
     @router.callback_query(ReloadSettingsMenu.filter(), HasRole(UserRolesEnum.Administrator))
-    async def reload_settings_callback(callback_query: CallbackQuery, callback_data: ReloadSettingsMenu, bot: Bot, settings: Settings) -> None:
+    async def reload_settings_callback(callback_query: CallbackQuery, callback_data: ReloadSettingsMenu, bot: Bot, fleet) -> None:
         new_settings = Settings.load_settings()
-        settings.update_from(new_settings)
+        fleet.root.update_from(new_settings)
         await callback_query.answer(_("✅ Settings Reloaded"), show_alert=True)
 
     return router

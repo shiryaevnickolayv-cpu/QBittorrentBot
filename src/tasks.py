@@ -6,6 +6,7 @@ from logging import getLogger
 from pathlib import Path
 from watchfiles import awatch
 
+from src.fleet import marker, prefix
 from src.utils import escape_html
 from src.redis_helper.wrapper import RedisWrapper
 from src.client_manager.client_repo import ClientRepo
@@ -39,27 +40,27 @@ async def torrent_finished(bot: Bot, redis: RedisWrapper, settings: Settings, i1
 
     for torrent in completed:
         # Respect existing installations' completion markers.
-        if await redis.exists(torrent.hash):
+        if await redis.exists(marker(settings, torrent.hash)):
             continue
         delivered = True
         for user in user_filters(settings.users, torrent.category):
             if not user.notify:
                 continue
-            key = f"delivered:{torrent.hash}:{user.user_id}"
+            key = marker(settings, f"delivered:{torrent.hash}:{user.user_id}")
             if await redis.exists(key):
                 continue
             try:
                 with i18n_middleware.i18n.context() as ctx:
                     with ctx.use_locale(user.locale or ctx.default_locale):
                         text = _("Torrent {name} has finished downloading!").format(name=escape_html(torrent.name))
-                        await bot.send_message(user.user_id, text)
+                        await bot.send_message(user.user_id, prefix(settings) + text)
             except Exception:
                 delivered = False
                 logger.exception("Completion notification failed for user %s", user.user_id)
             else:
                 await redis.set(key, 1)
         if delivered:
-            await redis.set(torrent.hash, 1)
+            await redis.set(marker(settings, torrent.hash), 1)
 
 
 async def monitor_server(bot: Bot, settings: Settings):
@@ -84,7 +85,7 @@ async def monitor_server(bot: Bot, settings: Settings):
             text = ("🟢 Связь с qBittorrent восстановлена."
                     if user.locale == "ru" else "🟢 qBittorrent sync restored.")
         try:
-            await bot.send_message(user.user_id, text)
+            await bot.send_message(user.user_id, prefix(settings) + text)
         except Exception as exc:
             logger.warning("Server alert delivery failed: %s", type(exc).__name__)
 

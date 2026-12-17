@@ -12,6 +12,8 @@ from aiogram.utils.i18n import I18n
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from src.fleet import Fleet
+from src.bot.handlers.servers import SelectServer, get_router as servers_router
 from src.bot.handlers.monitor import collect, get_router as monitor_router
 from src.bot.handlers.intake import get_router as intake_router
 from src.bot.handlers import get_commands_router, get_on_message_router
@@ -53,6 +55,8 @@ async def main(base_path: Path) -> None:
 
     dp = Dispatcher(storage=redis_client.dialog_storage(), events_isolation=SimpleEventIsolation())
     dp.callback_query.filter(IsAuthorizedUser())
+    fleet = Fleet(settings)
+    dp["fleet"] = fleet
     dp["settings"] = settings
     dp["redis"] = redis_client
 
@@ -61,10 +65,13 @@ async def main(base_path: Path) -> None:
     dp.message.middleware(CustomI18nMiddleware(i18n))
     dp.callback_query.middleware(CustomI18nMiddleware(i18n))
 
+    dp.message.middleware(SelectServer())
+    dp.callback_query.middleware(SelectServer())
     dp.message.middleware(ClientErrors())
     dp.callback_query.middleware(ClientErrors())
 
     # register routers
+    dp.include_router(servers_router())
     dp.include_router(monitor_router())
     dp.include_router(intake_router())
     dp.include_router(get_on_message_router())
@@ -82,11 +89,13 @@ async def main(base_path: Path) -> None:
 
     # create torrent_finished job
     scheduler = AsyncIOScheduler()
-    scheduler.add_job(torrent_finished, "interval", args=[bot, redis_client, settings, CustomI18nMiddleware(i18n)], seconds=60)
-    scheduler.add_job(monitor_server, "interval", args=[bot, settings], seconds=15,
-                      coalesce=True, max_instances=1)
-    scheduler.add_job(collect, "interval", args=[bot, redis_client, settings], seconds=60,
-                      coalesce=True, max_instances=1)
+    for job, interval, extra in [
+        (torrent_finished, 60, {"redis": redis_client, "i18n_middleware": CustomI18nMiddleware(i18n)}),
+        (monitor_server, 15, {}),
+        (collect, 60, {"redis": redis_client}),
+    ]:
+        scheduler.add_job(fleet.run, "interval", args=[job], kwargs={"bot": bot, **extra},
+                          seconds=interval, coalesce=True, max_instances=1)
     scheduler.start()
 
     # create background task for file watching

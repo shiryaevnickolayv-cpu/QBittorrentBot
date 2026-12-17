@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 
 import yaml
-from pydantic import BaseModel, PrivateAttr, Field
+from pydantic import BaseModel, PrivateAttr, Field, model_validator
 from src.server_sync import ServerSync
 
 from src.utils import inejct_new_config_data
@@ -13,7 +13,36 @@ from .telegram import Telegram
 from .redis import Redis
 
 
+class Server(Client):
+    allowed_users: list[int] = Field(min_length=1)
+
+
+class Rule(BaseModel):
+    contains: str = Field(min_length=1, max_length=120, pattern=r"\S")
+    server: str = "main"
+    category: str | None = None
+    stopped: bool = False
+    top: bool = False
+    sequential: bool = False
+
+
 class Settings(BaseModel):
+    servers: dict[str, Server] = Field(default_factory=dict)
+    rules: list[Rule] = Field(default_factory=list)
+    _server_id: str = PrivateAttr(default="main")
+    _generation: int = PrivateAttr(default=0)
+
+    @model_validator(mode="after")
+    def check_servers(self):
+        import re
+        for key in self.servers:
+            if key == "main" or not re.fullmatch(r"[a-zA-Z0-9_-]{1,24}", key):
+                raise ValueError("Invalid or reserved server ID")
+        for rule in self.rules:
+            if rule.server != "main" and rule.server not in self.servers:
+                raise ValueError("Rule references unknown server")
+        return self
+
     _intake: object | None = PrivateAttr(default=None)
     _sync: ServerSync | None = PrivateAttr(default=None)
     free_gib: int = Field(default=100, ge=0)
@@ -32,6 +61,7 @@ class Settings(BaseModel):
             yaml.dump(self.model_dump(mode='json'), settings_file, indent=2)
 
     def update_from(self, new: "Settings") -> None:
+        self._generation += 1
         if self.client != new.client:
             self._sync = None
             self._intake = None

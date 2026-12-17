@@ -8,6 +8,7 @@ import logging
 
 from src.client_manager.live import listing, snapshot
 from src.server_sync import matches
+from src.fleet import prefix
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -53,10 +54,12 @@ async def send_menu(bot: Bot, state: FSMContext, settings: Settings, chat_id: in
         if user.role == UserRolesEnum.Administrator:
             tools.append(button(_("⚙️ Settings"), SettingsMenu()))
         buttons.append(tools)
+    if getattr(settings, "servers", None):
+        buttons.append([button("🖥 " + prefix(settings).strip() + tr(" · Сменить", " · Switch"), "hosts")])
     buttons.append([button(tr("📊 Трафик и оповещения", "📊 Traffic & alerts"), "alerts:show")])
     buttons.append([button(tr("🔄 Обновить", "🔄 Refresh"), Menu())])
     markup = InlineKeyboardMarkup(inline_keyboard=buttons)
-    text = dashboard(current, get_i18n().current_locale == "ru")
+    text = prefix(settings) + dashboard(current, get_i18n().current_locale == "ru")
     if message_id:
         await _edit_or_send(bot, chat_id, message_id, text, markup)
     else:
