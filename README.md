@@ -4,6 +4,26 @@ Telegram-бот для управления qBittorrent в личном чате
 
 При обновлении сохрани копию конфигурации и данных Redis.
 
+## Скриншоты
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/v4/menu.jpg" width="240" alt="Главное меню"><br><sub>Главное меню</sub></td>
+    <td align="center" width="33%"><img src="docs/images/v4/sections.jpg" width="240" alt="Разделы списка"><br><sub>Разделы списка</sub></td>
+    <td align="center" width="33%"><img src="docs/images/v4/list.jpg" width="240" alt="Список торрентов"><br><sub>Список торрентов</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/v4/torrent-card.jpg" width="240" alt="Карточка торрента"><br><sub>Карточка торрента</sub></td>
+    <td align="center"><img src="docs/images/v4/magnet-preview.jpg" width="240" alt="Предпросмотр Magnet"><br><sub>Предпросмотр Magnet до закачки</sub></td>
+    <td align="center"><img src="docs/images/v4/traffic.jpg" width="240" alt="Трафик и оповещения"><br><sub>Трафик и оповещения</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/v4/server.jpg" width="240" alt="Команда /server"><br><sub><code>/server</code></sub></td>
+    <td align="center"><img src="docs/images/v4/settings.jpg" width="240" alt="Настройки клиента"><br><sub>Настройки клиента</sub></td>
+    <td></td>
+  </tr>
+</table>
+
 ## Запуск через Docker Compose
 
 Нужны Docker с Compose v2, токен от [BotFather](https://t.me/BotFather), числовой Telegram ID и доступный из контейнера qBittorrent с Web UI. Для предпросмотра используй qBittorrent 5.2+ с Web API 2.11.9 или новее. Целевая версия клиента — 5.3.0.
