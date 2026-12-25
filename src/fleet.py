@@ -1,4 +1,5 @@
 """Runtime profiles, user selection and notification namespaces."""
+
 import asyncio
 import logging
 
@@ -16,11 +17,30 @@ def marker(settings, key):
     return key if sid == "main" else f"server:{sid}:{key}"
 
 
+def rule_matches(rule, draft):
+    from fnmatch import fnmatchcase
+
+    name = draft["title"].casefold()
+    if rule.contains and rule.contains.casefold() not in name:
+        return False
+    if getattr(rule, "pattern", None) and not fnmatchcase(name, rule.pattern.casefold()):
+        return False
+    files = draft.get("files", [])
+    if getattr(rule, "extension", None) and not any(
+        f["path"].casefold().endswith("." + rule.extension.casefold().lstrip(".")) for f in files
+    ):
+        return False
+    size = sum(f["size"] for f in files)
+    return (getattr(rule, "min_mib", None) is None or size >= rule.min_mib * 1024**2) and (
+        getattr(rule, "max_mib", None) is None or size <= rule.max_mib * 1024**2
+    )
+
+
 def apply_rules(settings, draft):
     if not draft.get("title"):
         return
     for rule in settings.rules:
-        if rule.server != server_id(settings) or rule.contains.casefold() not in draft["title"].casefold():
+        if rule.server != server_id(settings) or not rule_matches(rule, draft):
             continue
         if not draft.get("category") and rule.category in draft["categories"]:
             draft["category"] = rule.category
@@ -34,16 +54,27 @@ class Fleet:
         self.generation = -1
         self.sessions = {}
         self.profiles = {}
+        self.live = {}
+
+    def stop_live(self, uid):
+        task = self.live.pop(uid, None)
+        if task:
+            task.cancel()
 
     def refresh(self):
         if self.generation == self.root._generation:
             return
+        for uid in list(self.live):
+            self.stop_live(uid)
         self.sessions.clear()
         profiles = {}
         for sid, client in {"main": self.root.client, **self.root.servers}.items():
             users = [u for u in self.root.users if sid == "main" or u.user_id in client.allowed_users]
             profile = self.root.model_copy(update={"client": client, "users": users})
             profile._server_id = sid
+            profile._timer_wake = asyncio.Event()
+            profile._speed_lock = asyncio.Lock()
+            profile._files_lock = asyncio.Lock()
             profile._intake = profile._sync = None
             profiles[sid] = profile
         self.profiles = profiles

@@ -6,6 +6,7 @@ from html import escape
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from src.settings import Settings
     from src.settings.user import User
 
 
@@ -160,7 +161,7 @@ def parse_setting_value(key: str, text: str):
             raise ValueError("Integer setting is out of range")
         return int(value)
 
-    if key in {"dl_limit", "up_limit"}:
+    if key in {"dl_limit", "up_limit", "alt_dl_limit", "alt_up_limit"}:
         if not 0 <= value <= 1000:
             raise ValueError("Speed must be between 0 and 1000 MB/s")
         return int(value * 1024 * 1024)

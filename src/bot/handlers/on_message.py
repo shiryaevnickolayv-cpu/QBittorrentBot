@@ -18,7 +18,7 @@ from aiogram.fsm.context import FSMContext
 from src.bot.dialog import Dialog, begin, allowed
 from src.utils import escape_html, get_user_from_config, is_rename_blocked, parse_setting_value, validate_name
 
-from .intake import Intake, prepare
+from .intake import Intake, prepare, range_message
 from .common import send_menu, list_active_torrents, tr
 from src.bot.dialog import Search
 from src.bot.presentation import View
@@ -33,13 +33,20 @@ def get_router():
     router = Router()
 
     async def on_magnet(message: Message, state: FSMContext, bot: Bot, settings: Settings):
-        await prepare(message, state, settings, (await state.get_data()).get("category"))
+        category = (
+            None if await state.get_state() == Intake.active.state else (await state.get_data()).get("category")
+        )
+        await prepare(message, state, settings, category)
 
     async def on_torrent(message: Message, state: FSMContext, bot: Bot, settings: Settings):
         if (message.document.file_name or "").lower().endswith(".torrent"):
             with tempfile.TemporaryDirectory() as tempdir:
                 name = str(Path(tempdir) / "upload.torrent")
-                category = (await state.get_data()).get("category")
+                category = (
+                    None
+                    if await state.get_state() == Intake.active.state
+                    else (await state.get_data()).get("category")
+                )
 
                 file = await bot.get_file(message.document.file_id)
                 file_path = file.file_path
@@ -48,17 +55,15 @@ def get_router():
                 await prepare(message, state, settings, category, path=name)
 
         else:
-            await message.reply(
-                _("This is not a torrent file! Retry")
-            )
-
+            await message.reply(_("This is not a torrent file! Retry"))
 
     async def on_category_name(message: Message, state: FSMContext):
         await begin(state, Dialog.category_dir, category=message.text)
         await message.reply(
-            _("Please, send the path for the category {category_name}").format(category_name=escape_html(message.text))
+            _("Please, send the path for the category {category_name}").format(
+                category_name=escape_html(message.text)
+            )
         )
-
 
     async def on_category_directory(message: Message, action, state: FSMContext, bot: Bot, settings: Settings):
         name = (await state.get_data())["category"]
@@ -73,11 +78,14 @@ def get_router():
         await repository_class(settings).create_category(name=name, save_path=message.text.strip())
         await send_menu(bot, state, settings, message.chat.id)
 
-
     async def on_rename(message: Message, action: str, state: FSMContext, bot: Bot, settings: Settings):
         new_name = message.text
         if not validate_name(new_name):
-            await message.reply(_("Invalid name: use 1-255 characters without path separators, reserved characters, or control characters"))
+            await message.reply(
+                _(
+                    "Invalid name: use 1-255 characters without path separators, reserved characters, or control characters"
+                )
+            )
             return
 
         repository_class = ClientRepo.get_client_manager(settings.client.type)
@@ -127,12 +135,10 @@ def get_router():
         await manager.set_preferences({key: value})
         preferences = await manager.get_preferences()
         actual_value = preferences[key]
-        if key in {"dl_limit", "up_limit"}:
+        if key in {"dl_limit", "up_limit", "alt_dl_limit", "alt_up_limit"}:
             actual_value = f"{actual_value / 1024 / 1024:g} MB/s"
         await state.clear()
-        await message.reply(
-            _("{label}: now {value}").format(label=setting_label(key), value=actual_value)
-        )
+        await message.reply(_("{label}: now {value}").format(label=setting_label(key), value=actual_value))
 
     @router.message(Command("menu"), IsAuthorizedUser())
     async def menu_command(message: Message, state: FSMContext, bot: Bot, settings: Settings) -> None:
@@ -144,7 +150,7 @@ def get_router():
         await message.reply(_("Cancelled"))
 
     @router.message(~F.from_user.is_bot, ~IsCommand(), IsAuthorizedUser())
-    async def on_message(message: Message, state: FSMContext, bot: Bot, settings: Settings) -> None:
+    async def on_message(message: Message, state: FSMContext, bot: Bot, settings: Settings, redis=None) -> None:
         if message.text in {"🏠 Menu", "🏠 Меню"}:
             await send_menu(bot, state, settings, message.chat.id)
             return
@@ -167,15 +173,39 @@ def get_router():
                 return
             view = View(**saved)
             view.query, view.page = query, 1
-            await list_active_torrents(bot, message.from_user.id, view.message_id, settings,
-                                       status_filter=view.status, view=view, state=state)
+            await list_active_torrents(
+                bot,
+                message.from_user.id,
+                view.message_id,
+                settings,
+                status_filter=view.status,
+                view=view,
+                state=state,
+                redis=redis,
+            )
             return
 
         if action == Intake.active.state and time() >= (await state.get_data()).get("expires", 0):
             await state.clear()
             action = None
         if action == Intake.active.state:
-            await message.reply(tr("Заверши предпросмотр или нажми /cancel.", "Finish preview or use /cancel."))
+            user = get_user_from_config(message.from_user.id, settings)
+            if not user or user.role not in {UserRolesEnum.Manager, UserRolesEnum.Administrator}:
+                await state.clear()
+                return
+            draft = await state.get_data()
+            if message.document:
+                return await on_torrent(message, state, bot, settings)
+            if (message.text or "").strip().startswith("magnet:?"):
+                return await on_magnet(message, state, bot, settings)
+            if draft.get("mode") == "range" and message.text:
+                return await range_message(message, state, draft, bot)
+            await message.reply(
+                tr(
+                    "Отправь ещё один торрент, заверши предпросмотр или нажми /cancel.",
+                    "Send another torrent, finish preview or use /cancel.",
+                )
+            )
             return
         if action is None and (message.text or "").strip().startswith("magnet:?"):
             await state.clear()

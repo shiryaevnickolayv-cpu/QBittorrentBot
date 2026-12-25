@@ -45,7 +45,7 @@ def test_background_consumers_share_one_snapshot(monkeypatch):
         settings = NS(_sync=source, users=[])
         collect = AsyncMock()
         finished = AsyncMock()
-        monkeypatch.setattr(tasks, "torrent_finished", finished)
+        monkeypatch.setattr(tasks.CompletionBook, "process", finished)
 
         async def advance():
             if fetch.await_count == 3:

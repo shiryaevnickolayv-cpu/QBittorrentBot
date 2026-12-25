@@ -1,7 +1,7 @@
 services:
   bot:
     build: .
-    image: qbittorrentbot:4.4.0
+    image: qbittorrentbot:4.5.0rc1
     restart: unless-stopped
     depends_on:
       redis:

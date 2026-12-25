@@ -1,60 +1,22 @@
 import asyncio
 from aiogram import Bot
 from qbittorrentapi.exceptions import APIError
-from aiogram.utils.i18n import gettext as _
+from src.completion import CompletionBook, stamp
+from src.bot.handlers.feeds import watch_rss
+from src.bot.handlers.timer import timers
 
 from logging import getLogger
 from pathlib import Path
 from watchfiles import awatch
 
-from src.fleet import marker, prefix
-from src.utils import escape_html
-from src.redis_helper.wrapper import RedisWrapper
+from src.fleet import prefix
 from src.settings import Settings
 from src.preflight import validate
 from src.settings.enums import UserRolesEnum
 from src.client_manager.live import snapshot, stream
-from src.settings.user import User
-from src.bot.middlewares.custom_i18n import CustomI18nMiddleware
 
 
 logger = getLogger(__name__)
-
-
-def user_filters(users: list[User], category: str):
-    for user in users:
-        if not user.notification_filter:
-            yield user
-
-        elif category in user.notification_filter:
-            yield user
-
-
-async def torrent_finished(bot: Bot, redis: RedisWrapper, settings: Settings,
-                           i18n_middleware: CustomI18nMiddleware, completed):
-    for torrent in completed:
-        # Respect existing installations' completion markers.
-        if await redis.exists(marker(settings, torrent.hash)):
-            continue
-        delivered = True
-        for user in user_filters(settings.users, torrent.category):
-            if not user.notify:
-                continue
-            key = marker(settings, f"delivered:{torrent.hash}:{user.user_id}")
-            if await redis.exists(key):
-                continue
-            try:
-                with i18n_middleware.i18n.context() as ctx:
-                    with ctx.use_locale(user.locale or ctx.default_locale):
-                        text = _("Torrent {name} has finished downloading!").format(name=escape_html(torrent.name))
-                        await bot.send_message(user.user_id, prefix(settings) + text)
-            except Exception:
-                delivered = False
-                logger.exception("Completion notification failed for user %s", user.user_id)
-            else:
-                await redis.set(key, 1)
-        if delivered:
-            await redis.set(marker(settings, torrent.hash), 1)
 
 
 async def monitor_server(bot: Bot, settings: Settings):
@@ -76,11 +38,17 @@ async def monitor_server(bot: Bot, settings: Settings):
         if user.role != UserRolesEnum.Administrator or not user.notify:
             continue
         if change == "offline":
-            text = ("⚠️ Не удалось обновить данные qBittorrent три раза подряд."
-                    if user.locale == "ru" else "⚠️ Three consecutive qBittorrent sync checks failed.")
+            text = (
+                "⚠️ Не удалось обновить данные qBittorrent три раза подряд."
+                if user.locale == "ru"
+                else "⚠️ Three consecutive qBittorrent sync checks failed."
+            )
         else:
-            text = ("🟢 Связь с qBittorrent восстановлена."
-                    if user.locale == "ru" else "🟢 qBittorrent sync restored.")
+            text = (
+                "🟢 Связь с qBittorrent восстановлена."
+                if user.locale == "ru"
+                else "🟢 qBittorrent sync restored."
+            )
         try:
             await bot.send_message(user.user_id, prefix(settings) + text)
         except Exception as exc:
@@ -92,7 +60,8 @@ async def monitor_server(bot: Bot, settings: Settings):
 async def poll_server(settings, bot, redis, i18n_middleware, collect):
     source = stream(settings)
     next_report = float("-inf")
-    previous = set()
+    previous = {}
+    book = CompletionBook()
     while True:
         await source.wait_due()
         try:
@@ -104,11 +73,11 @@ async def poll_server(settings, bot, redis, i18n_middleware, collect):
         if current is None:
             continue
         completed = current.select("completed")
-        hashes = {item.hash for item in completed}
+        hashes = {item.hash: stamp(item) for item in completed}
         periodic = source.clock() >= next_report
         jobs = []
-        if periodic or hashes - previous:
-            jobs.append(torrent_finished(bot, redis, settings, i18n_middleware, completed))
+        if periodic or hashes != previous:
+            jobs.append(book.process(bot, redis, settings, completed, current.server.get("free_space_on_disk")))
         previous = hashes
         if periodic:
             next_report = source.clock() + 60
@@ -123,8 +92,15 @@ async def run_pollers(fleet, bot, redis, i18n_middleware, collect):
     while True:
         fleet.refresh()
         fleet.root._changed.clear()
-        workers = [asyncio.create_task(poll_server(profile, bot, redis, i18n_middleware, collect))
-                   for profile in fleet.profiles.values() if profile.users]
+        workers = [
+            asyncio.create_task(poll_server(profile, bot, redis, i18n_middleware, collect))
+            for profile in fleet.profiles.values()
+            if profile.users
+        ]
+        for profile in fleet.profiles.values():
+            if profile.users:
+                workers.append(asyncio.create_task(timers(profile, redis)))
+                workers.append(asyncio.create_task(watch_rss(profile, bot, redis)))
         try:
             await fleet.root._changed.wait()
         finally:

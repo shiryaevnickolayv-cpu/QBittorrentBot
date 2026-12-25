@@ -12,9 +12,7 @@ logger = logging.getLogger(__name__)
 def stream(settings):
     if settings._sync is None:
         # Keep the HTTP session and response cursor together across requests.
-        client = qbittorrentapi.Client(
-            **settings.client.connection_string, REQUESTS_ARGS={"timeout": (3.05, 12)}
-        )
+        client = qbittorrentapi.Client(**settings.client.connection_string, REQUESTS_ARGS={"timeout": (3.05, 12)})
 
         async def fetch(rid):
             return await asyncio.to_thread(client.sync_maindata, rid=rid)
@@ -41,6 +39,6 @@ async def listing(settings, manager, status=None):
             return current.select(status), current.server.get("free_space_on_disk")
         except APIError as exc:
             logger.warning("Falling back to torrents/info: %s", type(exc).__name__)
-    if status == "errors":
+    if status in {"errors", "waiting", "downloading"}:
         return [t for t in await manager.get_torrents() if matches(t, status)], None
     return await manager.get_torrents(status_filter=status), None

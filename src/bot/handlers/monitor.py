@@ -19,6 +19,7 @@ LABELS = {
     "disk": ("Мало места", "Low disk space"),
     "error": ("Ошибки раздач", "Torrent errors"),
     "idle": ("Нет прогресса", "Stalled downloads"),
+    "only": ("Завершения только по подписке", "Watched completions only"),
     "daily": ("Сводка за день", "Daily report"),
 }
 
@@ -33,8 +34,11 @@ def clock(settings):
 
 def report(history, today, ru):
     lines = ["📊 <b>" + ("Трафик" if ru else "Traffic") + "</b>"]
-    for days, label in [(1, "Сегодня" if ru else "Today"), (7, "7 дн." if ru else "7 days"),
-                        (30, "30 дн." if ru else "30 days")]:
+    for days, label in [
+        (1, "Сегодня" if ru else "Today"),
+        (7, "7 дн." if ru else "7 days"),
+        (30, "30 дн." if ru else "30 days"),
+    ]:
         count, down, up = totals(history, today, days)
         lines.append(f"\n{label} · {count}/{days}")
         lines.append(f"⬇️ {convert_size(down)}   ⬆️ {convert_size(up)}" if count else "—")
@@ -51,15 +55,21 @@ async def collect(bot, redis, settings, snap):
     history_key = key(settings, "history")
     history = await read(redis, history_key)
     sample(history, snap.server, now.date())
-    active = incidents(history, snap, now.timestamp(), settings.free_gib, settings.stalled_minutes,
-                       max_gap=max(180, settings.polling.idle + 60))
+    active = incidents(
+        history,
+        snap,
+        now.timestamp(),
+        settings.free_gib,
+        settings.stalled_minutes,
+        max_gap=max(180, settings.polling.idle + 60),
+    )
     await redis.set(history_key, json.dumps(history))
     for user in settings.users:
         if not user.notify:
             continue
         prefs = await read(redis, key(settings, f"prefs:{user.user_id}"))
         enabled = {k for k in LABELS if prefs.get(k)}
-        if not enabled:
+        if not enabled.difference({"only"}):
             continue
         delivery_key = key(settings, f"sent:{user.user_id}")
         delivery = await read(redis, delivery_key)
@@ -72,7 +82,7 @@ async def collect(bot, redis, settings, snap):
             detail = escape(item.name[:120]) if item else convert_size(snap.server["free_space_on_disk"])
             lines.append(f"⚠️ {LABELS[kind][0 if ru else 1]} · {detail}")
         if len(fresh) > 10:
-            lines.append(f"+ {len(fresh)-10}")
+            lines.append(f"+ {len(fresh) - 10}")
         today = now.date().isoformat()
         daily = "daily" in enabled and now.hour == settings.digest_hour and delivery.get("day") != today
         if daily:
@@ -83,7 +93,7 @@ async def collect(bot, redis, settings, snap):
             except Exception as exc:
                 log.warning("Monitor delivery failed: %s", type(exc).__name__)
                 continue
-            sent.update(fresh)
+            sent.update(list(fresh)[:10])
             if daily:
                 delivery["day"] = today
         if set(delivery.get("active", [])) != sent or daily:
@@ -93,12 +103,17 @@ async def collect(bot, redis, settings, snap):
 
 async def screen(settings, redis, user):
     prefs = await read(redis, key(settings, f"prefs:{user.user_id}"))
-    text = prefix(settings) + report(await read(redis, key(settings, "history")), clock(settings).date(), user.locale == "ru")
+    text = prefix(settings) + report(
+        await read(redis, key(settings, "history")), clock(settings).date(), user.locale == "ru"
+    )
     rows = []
     if user.notify:
         for name, labels in LABELS.items():
-            suffix = {"disk": f" < {settings.free_gib} " + tr("ГиБ", "GiB"), "idle": f" · {settings.stalled_minutes} " + tr("мин", "min"),
-                      "daily": f" · {settings.digest_hour:02}:00 UTC{settings.utc_offset:+}"}.get(name, "")
+            suffix = {
+                "disk": f" < {settings.free_gib} " + tr("ГиБ", "GiB"),
+                "idle": f" · {settings.stalled_minutes} " + tr("мин", "min"),
+                "daily": f" · {settings.digest_hour:02}:00 UTC{settings.utc_offset:+}",
+            }.get(name, "")
             rows.append([button(("✅ " if prefs.get(name) else "⬜ ") + tr(*labels) + suffix, "alerts:" + name)])
     else:
         text += tr("\nУведомления отключены в конфигурации.", "\nNotifications disabled in configuration.")

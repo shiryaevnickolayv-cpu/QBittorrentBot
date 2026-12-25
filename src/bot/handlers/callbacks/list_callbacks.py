@@ -3,6 +3,7 @@ from aiogram import Bot, Router, F
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.i18n import gettext as _
 from src.bot.dialog import Search, begin
+from src.bot.preferences import prefs,save
 from src.bot.presentation import View, SECTIONS, SORTS
 from src.bot.filters.callbacks import CategoryMenu, DeleteMenu, PauseResumeMenu
 from src.bot.handlers.common import button, tr, _edit_or_send
@@ -34,7 +35,7 @@ def get_router():
         await callback_query.answer()
 
     @router.callback_query(F.data.startswith("browse:"))
-    async def browse(callback_query: CallbackQuery, state: FSMContext, settings: Settings, bot: Bot):
+    async def browse(callback_query: CallbackQuery, state: FSMContext, settings: Settings, bot: Bot,redis):
         action = callback_query.data.split(":", 1)[1]
         mid = callback_query.message.message_id
         uid = callback_query.from_user.id
@@ -56,13 +57,18 @@ def get_router():
         else:
             if action.startswith("by:") and action[3:] in SORTS:
                 view.order, view.page = action[3:], 1
+                if view.special in {"old","inactive","large"}:
+                    return await callback_query.answer(tr("Здесь порядок задаёт фильтр очистки","Cleanup uses its own sort order"))
+                data=await prefs(redis,settings,uid)
+                data["order"]=view.order
+                await save(redis,settings,uid,data)
             elif action == "clear":
                 view.query, view.page = "", 1
             elif action != "back":
                 await callback_query.answer()
                 return
             await list_active_torrents(bot, uid, mid, settings, status_filter=view.status,
-                                       page=view.page, view=view, state=state)
+                                       page=view.page, view=view, state=state,redis=redis)
         await callback_query.answer()
 
     @router.callback_query(ListMenu.filter())
@@ -72,7 +78,7 @@ def get_router():
         await callback_query.answer()
 
     @router.callback_query(ListPage.filter())
-    async def list_by_status_callback(callback_query: CallbackQuery, callback_data: ListPage, settings: Settings, bot: Bot, state: FSMContext) -> None:
+    async def list_by_status_callback(callback_query: CallbackQuery, callback_data: ListPage, settings: Settings, bot: Bot, state: FSMContext,redis) -> None:
         if callback_data.status not in SECTIONS:
             await callback_query.answer()
             return
@@ -86,7 +92,7 @@ def get_router():
             callback_query.message.message_id,
             settings,
             status_filter=callback_data.status,
-            page=callback_data.page, view=view, state=state,
+            page=callback_data.page, view=view, state=state,redis=redis,
         )
         await callback_query.answer()
 

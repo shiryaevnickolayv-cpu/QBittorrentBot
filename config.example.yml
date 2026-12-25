@@ -25,6 +25,9 @@ digest_hour: 21
 utc_offset: 3
 servers: {}
 rules: []
+# Для RSS по умолчанию доступны предпросмотры Magnet.
+# Здесь можно разрешить точные имена доверенных HTTPS-серверов с .torrent.
+rss_hosts: []
 
 # Интервалы в секундах
 polling:

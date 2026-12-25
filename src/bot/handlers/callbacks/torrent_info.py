@@ -50,9 +50,9 @@ def top_level_paths(files) -> list[tuple[str, bool]]:
     return sorted(paths.items())
 
 
-async def show_torrent_info(bot: Bot, chat_id: int, message_id: int, settings: Settings, torrent_hash: str) -> None:
+async def show_torrent_info(bot: Bot, chat_id: int, message_id: int, settings: Settings, torrent_hash: str, *, current=None, live=False) -> None:
     repository_class = ClientRepo.get_client_manager(settings.client.type)
-    torrent = await repository_class(settings).get_torrent(torrent_hash)
+    torrent = current or await repository_class(settings).get_torrent(torrent_hash)
 
     text_to_send = card(torrent, state_label(torrent.state), get_i18n().current_locale == "ru")
     viewer = get_user_from_config(chat_id, settings)
@@ -69,10 +69,16 @@ async def show_torrent_info(bot: Bot, chat_id: int, message_id: int, settings: S
             buttons.append([button(_("🗑 Delete"), DeleteOne(torrent_hash=torrent_hash))])
     else:
         buttons.append([button(_("💾 Export torrent"), Export(torrent_hash=torrent_hash))])
+    buttons.append([button(tr("📁 Файлы","📁 Files"),"files:"+torrent_hash),button(tr("🛠 Инструменты","🛠 Tools"),"tools:show:"+torrent_hash)])
+    buttons.append([button(tr("⏹ Остановить обновление","⏹ Stop refresh") if live else tr("▶ Обновлять 2 мин","▶ Refresh for 2 min"),
+                           ("tools:end:" if live else "tools:live:")+torrent_hash)])
     buttons.append([button(tr("‹ К списку", "‹ Back"), "browse:back"),
                     button("🔄", TorrentInfo(torrent_hash=torrent_hash)), button(_("🏠 Menu"), Menu())])
     markup = InlineKeyboardMarkup(inline_keyboard=buttons)
-    await _edit_or_send(bot, chat_id, message_id, text_to_send, markup)
+    if current is not None:
+        await bot.edit_message_text(chat_id=chat_id,message_id=message_id,text=text_to_send,reply_markup=markup)
+    else:
+        await _edit_or_send(bot, chat_id, message_id, text_to_send, markup)
 
 
 def get_router():
@@ -206,6 +212,7 @@ def get_router():
         repository_class = ClientRepo.get_client_manager(settings.client.type)
         file_bytes = await repository_class(settings).export_torrent(callback_data.torrent_hash)
         await bot.send_document(callback_query.from_user.id, BufferedInputFile(file_bytes.read(), file_bytes.name))
+        await callback_query.answer()
 
     @router.callback_query(EditTorrentCategory.filter(), HasRole(UserRolesEnum.Manager))
     @router.callback_query(EditTorrentCategory.filter(), HasRole(UserRolesEnum.Administrator))

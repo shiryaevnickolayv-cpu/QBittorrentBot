@@ -1,4 +1,5 @@
 """One serialized sync/maindata stream per bot process."""
+
 import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -15,7 +16,9 @@ def matches(item, status):
     if status == "completed":
         return item.progress >= 1
     if status == "downloading":
-        return item.state in {"downloading", "forcedDL", "metaDL", "forcedMetaDL", "stalledDL", "queuedDL"}
+        return item.state in {"downloading", "forcedDL", "metaDL", "forcedMetaDL"}
+    if status == "waiting":
+        return item.state in {"queuedDL", "stalledDL"}
     if status == "seeding":
         return item.state in {"uploading", "forcedUP", "stalledUP", "queuedUP"}
     if status == "stopped":
@@ -46,8 +49,25 @@ class Snapshot:
                 raise ValueError("Invalid torrent update")
             previous = rows.get(key)
             values = vars(previous).copy() if previous else {"hash": key, "category": ""}
-            for name in ("name", "progress", "dlspeed", "upspeed", "state", "size", "eta", "category",
-                         "num_seeds", "num_leechs", "ratio", "added_on"):
+            for name in (
+                "name",
+                "progress",
+                "dlspeed",
+                "upspeed",
+                "state",
+                "size",
+                "eta",
+                "category",
+                "num_seeds",
+                "num_leechs",
+                "ratio",
+                "added_on",
+                "completion_on",
+                "last_activity",
+                "amount_left",
+                "save_path",
+                "download_path",
+            ):
                 if name in changes:
                     values[name] = changes[name]
             rows[key] = Torrent(**values)

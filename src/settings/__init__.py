@@ -19,7 +19,24 @@ class Server(Client):
 
 
 class Rule(BaseModel):
-    contains: str = Field(min_length=1, max_length=120, pattern=r"\S")
+    contains: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"\S")
+    pattern: str | None = Field(default=None, min_length=1, max_length=150)
+    extension: str | None = Field(default=None, pattern=r"^\.?[a-zA-Z0-9]{1,16}$")
+    min_mib: int | None = Field(default=None, ge=0)
+    max_mib: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def check_filter(self):
+        if (
+            not any((self.contains, self.pattern, self.extension))
+            and self.min_mib is None
+            and self.max_mib is None
+        ):
+            raise ValueError("Provide a filter")
+        if self.min_mib is not None and self.max_mib is not None and self.min_mib > self.max_mib:
+            raise ValueError("Invalid size interval")
+        return self
+
     server: str = "main"
     category: str | None = None
     stopped: bool = False
@@ -38,6 +55,7 @@ class Settings(BaseModel):
     @model_validator(mode="after")
     def check_servers(self):
         import re
+
         ids = [user.user_id for user in self.users]
         if len(set(ids)) != len(ids):
             raise ValueError("Duplicate user ID")
@@ -50,7 +68,11 @@ class Settings(BaseModel):
         return self
 
     _intake: object | None = PrivateAttr(default=None)
+    _timer_wake: asyncio.Event = PrivateAttr(default_factory=asyncio.Event)
+    _speed_lock: asyncio.Lock = PrivateAttr(default_factory=asyncio.Lock)
+    _files_lock: asyncio.Lock = PrivateAttr(default_factory=asyncio.Lock)
     _sync: ServerSync | None = PrivateAttr(default=None)
+    rss_hosts: list[str] = Field(default_factory=list)
     free_gib: int = Field(default=100, ge=0)
     stalled_minutes: int = Field(default=30, ge=1)
     digest_hour: int = Field(default=21, ge=0, le=23)
@@ -64,7 +86,7 @@ class Settings(BaseModel):
         settings_file_path = Path(__file__).parent.parent.parent / "data/config.yml"
 
         with open(settings_file_path, "w", encoding="UTF-8") as settings_file:
-            yaml.dump(self.model_dump(mode='json'), settings_file, indent=2)
+            yaml.dump(self.model_dump(mode="json"), settings_file, indent=2)
 
     def update_from(self, new: "Settings") -> None:
         self._generation += 1
@@ -117,23 +139,11 @@ class Settings(BaseModel):
                 "type": "qbittorrent",
                 "host": "http://localhost:8080",
                 "user": "admin",
-                "password": "adminadmin"
+                "password": "adminadmin",
             },
-            "telegram": {
-                "bot_token": "PUT_YOUR_TELEGRAM_BOT_TOKEN_HERE",
-                "proxy": None
-            },
-            "users": [
-                {
-                "user_id": 123456789,
-                "role": "administrator",
-                "notify": True
-                }
-            ],
-
-            "redis": {
-                "url": None
-            }
+            "telegram": {"bot_token": "PUT_YOUR_TELEGRAM_BOT_TOKEN_HERE", "proxy": None},
+            "users": [{"user_id": 123456789, "role": "administrator", "notify": True}],
+            "redis": {"url": None},
         }
 
         return cls(**data)

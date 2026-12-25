@@ -34,6 +34,8 @@ SECTION_SETTINGS = {
     "speed": [
         ("dl_limit", "Download limit"),
         ("up_limit", "Upload limit"),
+        ("alt_dl_limit", "🐢 Download limit"),
+        ("alt_up_limit", "🐢 Upload limit"),
     ],
 }
 
@@ -58,12 +60,16 @@ SETTING_PROMPTS = {
     "max_active_uploads": "Enter a whole number from 1 to 50",
     "max_active_torrents": "Enter a whole number from 1 to 50",
     "dl_limit": "Enter download speed in MB/s from 0 to 1000 (0 means unlimited)",
+    "alt_dl_limit": "Enter download speed in MB/s from 0 to 1000 (0 means unlimited)",
+    "alt_up_limit": "Enter upload speed in MB/s from 0 to 1000 (0 means unlimited)",
     "up_limit": "Enter upload speed in MB/s from 0 to 1000 (0 means unlimited)",
 }
 
 
 def setting_label(key: str) -> str:
     label = next(label for section in SECTION_SETTINGS.values() for item_key, label in section if item_key == key)
+    if label.startswith("🐢 "):
+        return "🐢 "+_(label[2:])
     return _(label)
 
 
@@ -76,7 +82,7 @@ def format_preference(key: str, value) -> str:
         return _("✅ Enabled") if value else _("❌ Disabled")
     if key in {"max_seeding_time", "max_inactive_seeding_time"} and value == -1:
         return "∞"
-    if key in {"dl_limit", "up_limit"}:
+    if key in {"dl_limit", "up_limit","alt_dl_limit","alt_up_limit"}:
         return _("{value} MB/s").format(value=f"{value / 1024 / 1024:g}")
     if key == "max_ratio":
         return f"{value:.1f}"
@@ -110,7 +116,7 @@ async def show_client_section(bot: Bot, chat_id: int, message_id: int, settings:
     preferences = await repository_class(settings).get_preferences()
     buttons = []
     for key, label in SECTION_SETTINGS[section]:
-        text = _("{label}: {value}").format(label=_(label), value=format_preference(key, preferences[key]))
+        text = _("{label}: {value}").format(label=setting_label(key), value=format_preference(key, preferences[key]))
         if isinstance(preferences[key], bool):
             callback_data = SettingToggle(key=key).pack()
         else:
@@ -247,9 +253,14 @@ def get_router():
         await show_client_section(bot, callback_query.from_user.id, callback_query.message.message_id, settings, "seeding")
 
     @router.callback_query(ToggleSpeedLimit.filter(), HasRole(UserRolesEnum.Administrator))
-    async def toggle_speed_limit_callback(callback_query: CallbackQuery, callback_data: ToggleSpeedLimit, bot: Bot, settings: Settings) -> None:
+    async def toggle_speed_limit_callback(callback_query: CallbackQuery, callback_data: ToggleSpeedLimit, bot: Bot, settings: Settings,redis) -> None:
+        from src.fleet import marker
+        from src.bot.handlers.common import tr
         repository_class = ClientRepo.get_client_manager(settings.client.type)
-        await repository_class(settings).toggle_speed_limit()
+        async with settings._speed_lock:
+            if await redis.get(marker(settings,"speed:until")):
+                return await callback_query.answer(tr("Сначала отключи таймер","Turn off the timer first"),show_alert=True)
+            await repository_class(settings).toggle_speed_limit()
         await show_client_settings(bot, callback_query.from_user.id, callback_query.message.message_id, settings)
         await callback_query.answer()
 

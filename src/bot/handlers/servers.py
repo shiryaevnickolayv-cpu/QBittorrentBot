@@ -14,6 +14,7 @@ class SelectServer(BaseMiddleware):
             return await handler(event, data)
         fleet = data["fleet"]
         uid = event.from_user.id
+        fleet.stop_live(uid)
         is_callback = isinstance(event, CallbackQuery)
         message = event.message if is_callback else event
         if not message or message.chat.id != uid:
