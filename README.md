@@ -1,8 +1,8 @@
-# QBittorrentBot 4.5.0rc1
+# QBittorrentBot 4.5.0
 
 Telegram-бот для управления qBittorrent в личном чате. Русскоязычный форк [ch3p4ll3/QBittorrentBot](https://github.com/ch3p4ll3/QBittorrentBot). Доступны поиск, сортировка, предпросмотр Magnet и .torrent, выбор файлов, очередь, мониторинг и несколько серверов.
 
-В ветке `master` тестируется 4.5.0rc1. [Что изменилось и как проверить на OMV](docs/controls-ru.md). Для этой версии используй сборку из исходников. Команда с тегом `latest` ниже устанавливает опубликованную стабильную версию.
+[Новые возможности 4.5.0 и инструкция для OMV](docs/controls-ru.md). Для обновления через Docker используй тег `latest`. Чтобы закрепить эту версию, укажи `ghcr.io/shiryaevnickolayv-cpu/qbittorrent-bot:4.5.0`.
 
 При обновлении сохрани копию конфигурации и данных Redis.
 
